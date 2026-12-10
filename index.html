@@ -21,16 +21,23 @@
 <!-- ================= ЭКРАН НАСТРОЕК ================= -->
 <div id="screen-settings" class="screen">
     <h2>Настройки</h2>
-    <div style="width: 300px; display: flex; flex-direction: column; gap: 15px; margin-top: 20px;">
-        <label style="color:#9f9; font-size:14px;">
-            Музыка: <span id="vol-music-val">50%</span>
-            <input type="range" id="vol-music" min="0" max="1" step="0.1" value="0.5" style="width:100%;">
+    <div style="width: 350px; display: flex; flex-direction: column; gap: 15px; margin-top: 20px;">
+        <label style="color:#9f9; font-size:14px; display:flex; justify-content:space-between;">
+            Музыка <span id="vol-music-val">50%</span>
         </label>
-        <label style="color:#9f9; font-size:14px;">
-            Звуки: <span id="vol-sfx-val">80%</span>
-            <input type="range" id="vol-sfx" min="0" max="1" step="0.1" value="0.8" style="width:100%;">
+        <input type="range" id="vol-music" min="0" max="1" step="0.01" value="0.5" style="width:100%;">
+
+        <label style="color:#9f9; font-size:14px; display:flex; justify-content:space-between;">
+            Звуки оружия <span id="vol-sfx-val">80%</span>
         </label>
-        <button id="btn-skip-track" class="menu-btn">Следующий трек</button>
+        <input type="range" id="vol-sfx" min="0" max="1" step="0.01" value="0.8" style="width:100%;">
+
+        <label style="color:#9f9; font-size:14px; display:flex; justify-content:space-between;">
+            Звуки интерфейса <span id="vol-ui-val">80%</span>
+        </label>
+        <input type="range" id="vol-ui" min="0" max="1" step="0.01" value="0.8" style="width:100%;">
+
+        <button id="btn-skip-track" class="menu-btn" style="margin-top:10px;">Следующий трек</button>
         <button id="btn-close-settings" class="menu-btn secondary">Закрыть</button>
     </div>
 </div>
@@ -79,21 +86,14 @@
 <!-- ================= ЭКРАН РАСПРЕДЕЛЕНИЯ ================= -->
 <div id="screen-distribute" class="screen" style="width: 100%; padding: 20px; overflow-y: auto;">
     <h2>Экипировка команды</h2>
-
-    <div id="distribute-body">
-        <!-- Карточки солдат -->
-    </div>
-
+    <div id="distribute-body"></div>
     <div id="distribute-controls">
         <h3 id="distribute-controls-title">Настройка солдата</h3>
-
         <div style="margin-bottom: 5px; color: #9f9;">Класс:</div>
         <div class="select-row" id="class-select-row"></div>
-
         <div style="margin: 10px 0 5px 0; color: #9f9;">Оружие:</div>
         <div class="select-row" id="weapon-select-row"></div>
     </div>
-
     <div class="menu-buttons" style="margin-top: 20px; align-items: center;">
         <button id="btn-finish-distribute" class="menu-btn" style="display:none">В бой!</button>
         <button id="btn-cancel-distribute" class="menu-btn secondary">Отмена</button>
@@ -102,43 +102,63 @@
 
 <!-- ================= ЭКРАН ИГРЫ ================= -->
 <div id="screen-game" class="screen">
-    <div style="display: flex; gap: 16px;">
+    <div id="game-layout">
+        <div id="left-column">
+            <div id="game-sidebar">
+                <h3>Информация</h3>
+                <div id="soldier-info">
+                    <div class="info-empty">Выберите юнита</div>
+                </div>
 
-        <div id="game-sidebar">
-            <h3>Информация</h3>
-            <div id="soldier-info">
-                <div class="info-empty">Выберите юнита</div>
+                <h3>Действия</h3>
+                <div id="action-buttons">
+                    <button class="action-btn" data-action="MOVE">Движение</button>
+                    <button class="action-btn" data-action="SHOOT">Атака</button>
+                    <button class="action-btn" data-action="HEAL" id="btn-action-heal" style="display:none">Лечить</button>
+                    <button class="action-btn" data-action="BINOCULAR" id="btn-action-binoc" style="display:none">Бинокль</button>
+                    <button class="action-btn" data-action="ENTER" id="btn-action-enter" style="display:none">Посадка</button>
+                    <button class="action-btn" data-action="EXIT" id="btn-action-exit" style="display:none">Высадка</button>
+                </div>
+
+                <hr style="width:100%; border-color:#333; margin: 5px 0;">
+
+                <button id="btn-end-turn" class="menu-btn">Передать ход</button>
+                <button id="btn-reset-camera" class="menu-btn secondary" style="font-size: 12px; padding: 6px;">Сбросить камеру</button>
+                <button id="btn-quit-game" class="menu-btn secondary">Сдаться</button>
+
+                <div id="turn-info" style="font-size: 12px; color: #888; text-align: center; margin-top: 10px; min-height: 30px;">
+                    Ход 1 • Ваш ход
+                </div>
             </div>
 
-            <h3>Действия</h3>
-            <div id="action-buttons">
-                <button class="action-btn" data-action="MOVE">Движение</button>
-                <button class="action-btn" data-action="SHOOT">Атака</button>
-                <button class="action-btn" data-action="HEAL" id="btn-action-heal" style="display:none">Лечить</button>
-                <button class="action-btn" data-action="BINOCULAR" id="btn-action-binoc" style="display:none">Бинокль</button>
-                <button class="action-btn" data-action="ENTER" id="btn-action-enter" style="display:none">Посадка</button>
-                <button class="action-btn" data-action="EXIT" id="btn-action-exit" style="display:none">Высадка</button>
-            </div>
-
-            <hr style="width:100%; border-color:#333; margin: 5px 0;">
-
-            <button id="btn-end-turn" class="menu-btn">Передать ход</button>
-            <button id="btn-reset-camera" class="menu-btn secondary" style="font-size: 12px; padding: 6px;">Сбросить камеру</button>
-            <button id="btn-quit-game" class="menu-btn secondary">Сдаться</button>
-
-            <div id="turn-info" style="font-size: 12px; color: #888; text-align: center; margin-top: 10px; min-height: 30px;">
-                Ход 1 • Ваш ход
-            </div>
+            <!-- Консоль -->
+            <div id="console-log"></div>
         </div>
 
-        <div style="position:relative;">
+        <div id="canvas-wrapper">
             <canvas id="game-canvas"></canvas>
+        </div>
+
+        <!-- Оверлей победы/поражения -->
+        <div id="game-overlay">
+            <h1 id="overlay-title">ПОБЕДА</h1>
+            <p id="overlay-desc">Вражеская команда уничтожена.</p>
+            <button class="menu-btn" id="btn-overlay-menu">В главное меню</button>
         </div>
 
     </div>
 </div>
 
-<!-- Подключение скриптов (порядок важен!) -->
+<!-- ================= УНИВЕРСАЛЬНОЕ МОДАЛЬНОЕ ОКНО ================= -->
+<div id="modal-overlay" class="modal-overlay">
+    <div class="modal-window">
+        <h2 id="modal-title">Заголовок</h2>
+        <p id="modal-text">Текст сообщения</p>
+        <div class="modal-buttons" id="modal-buttons"></div>
+    </div>
+</div>
+
+<!-- Подключение скриптов -->
 <script src="js/core/config.js"></script>
 <script src="js/core/assets.js"></script>
 <script src="js/core/storage.js"></script>

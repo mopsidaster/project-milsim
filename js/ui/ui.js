@@ -1,9 +1,10 @@
 const UI = {
     screens: {}, editor: null, currentMapName: null, currentPlayerTeam: null,
     currentMapData: null, distributeIndex: 0, distributeSoldiers: [], _msgTimer: null,
-    selectedDistributeSoldier: null, rpgAssigned: false,
+    selectedDistributeSoldier: null, rpgAssigned: false, modalResolver: null,
 
     init(editor) {
+        window.currentUI = this;
         this.editor = editor;
         this.screens = {
             menu:       document.getElementById('screen-menu'),
@@ -23,17 +24,23 @@ const UI = {
         };
         document.addEventListener('click', initAudioOnce);
 
-        // --- Настройки (установка значений из памяти) ---
+        // --- Настройки ---
         const volMusic = document.getElementById('vol-music');
         const volSfx = document.getElementById('vol-sfx');
+        const volUi = document.getElementById('vol-ui');
+
         const volMusicVal = document.getElementById('vol-music-val');
         const volSfxVal = document.getElementById('vol-sfx-val');
+        const volUiVal = document.getElementById('vol-ui-val');
 
-        // Применяем сохраненные значения к UI
+        // Загрузка сохраненных значений
         volMusic.value = Assets.musicVolume;
         volSfx.value = Assets.sfxVolume;
+        volUi.value = Assets.uiVolume;
+
         volMusicVal.textContent = Math.round(Assets.musicVolume * 100) + '%';
         volSfxVal.textContent = Math.round(Assets.sfxVolume * 100) + '%';
+        volUiVal.textContent = Math.round(Assets.uiVolume * 100) + '%';
 
         volMusic.addEventListener('input', (e) => {
             const val = parseFloat(e.target.value);
@@ -45,6 +52,24 @@ const UI = {
             const val = parseFloat(e.target.value);
             Assets.setSfxVolume(val);
             volSfxVal.textContent = Math.round(val * 100) + '%';
+        });
+
+        volUi.addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value);
+            Assets.setUiVolume(val);
+            volUiVal.textContent = Math.round(val * 100) + '%';
+        });
+
+        document.getElementById('btn-skip-track').addEventListener('click', () => {
+            if (Assets.currentMenuMusic) Assets.stopMusic();
+            Assets.currentMenuMusic = Assets.playRandomMenuMusic();
+        });
+
+        document.getElementById('btn-close-settings').addEventListener('click', () => {
+            this.showScreen('menu');
+            if (!Assets.currentMenuMusic && Assets.musicTracks.length > 0) {
+                Assets.currentMenuMusic = Assets.playRandomMenuMusic();
+            }
         });
 
         // --- Меню ---
@@ -60,27 +85,15 @@ const UI = {
 
         document.getElementById('btn-settings').addEventListener('click', () => this.showScreen('settings'));
 
-        document.getElementById('btn-skip-track').addEventListener('click', () => {
-            const nextIndex = (Assets.currentMusicKey + 1) % Assets.musicTracks.length;
-            Assets.playMusic(nextIndex, true);
-        });
-
-        document.getElementById('btn-back-to-menu').addEventListener('click', () => {
-            this.showScreen('menu');
-            if (!Assets.isMusicPlaying && Assets.musicTracks.length > 0) {
-                Assets.playRandomMenuMusic();
-            }
-        });
-
         // --- Карты ---
         document.getElementById('btn-create-map').addEventListener('click', () => {
             const name = prompt('Название новой карты:', 'Карта ' + (Storage.listMapNames().length + 1));
             if (!name || Storage.hasMap(name)) return;
             this.openEditor(new GameMap(), name);
         });
+
         document.getElementById('btn-back-to-menu').addEventListener('click', () => {
             this.showScreen('menu');
-            // Включаем музыку, если её нет
             if (!Assets.currentMenuMusic && Assets.musicTracks.length > 0) {
                 Assets.currentMenuMusic = Assets.playRandomMenuMusic();
             }
@@ -89,12 +102,11 @@ const UI = {
         // --- Редактор ---
         document.getElementById('btn-save-map').addEventListener('click', () => {
             Storage.saveMap(this.editor.mapName, this.editor.map);
-            alert(`Карта «${this.editor.mapName}» сохранена`);
+            this.showModal('Успех', 'Карта успешно сохранена!', [{ label: 'ОК', class: 'primary' }]);
         });
 
         document.getElementById('btn-exit-editor').addEventListener('click', () => {
             this.showScreen('menu');
-            // Включаем музыку, если её нет
             if (!Assets.currentMenuMusic && Assets.musicTracks.length > 0) {
                 Assets.currentMenuMusic = Assets.playRandomMenuMusic();
             }
@@ -121,26 +133,40 @@ const UI = {
 
         // --- Игра ---
         document.getElementById('btn-end-turn').addEventListener('click', () => { if (window.currentGameInstance) window.currentGameInstance.endPlayerTurn(); });
+        document.getElementById('btn-reset-camera').addEventListener('click', () => { if (window.currentGameInstance) window.currentGameInstance.resetCamera(); });
 
-        document.getElementById('btn-reset-camera').addEventListener('click', () => {
-            if (window.currentGameInstance) {
-                window.currentGameInstance.resetCamera();
-            }
-        });
-
-        document.getElementById('btn-quit-game').addEventListener('click', () => {
-            if (confirm('Сдаться и выйти в меню?')) {
+        document.getElementById('btn-quit-game').addEventListener('click', async () => {
+            const confirmed = await this.showConfirm('Сдаться?', 'Вы уверены, что хотите выйти в меню? Прогресс матча будет потерян.');
+            if (confirmed) {
                 if (window.currentGameInstance) window.currentGameInstance.destroy();
                 this.showScreen('menu');
-                // Возвращаем музыку меню
                 if (!Assets.currentMenuMusic && Assets.musicTracks.length > 0) {
                     Assets.currentMenuMusic = Assets.playRandomMenuMusic();
                 }
             }
         });
 
+        document.getElementById('btn-overlay-menu').addEventListener('click', () => {
+            document.getElementById('game-overlay').classList.remove('active');
+            if (window.currentGameInstance) window.currentGameInstance.destroy();
+            this.showScreen('menu');
+            if (!Assets.currentMenuMusic && Assets.musicTracks.length > 0) {
+                Assets.currentMenuMusic = Assets.playRandomMenuMusic();
+            }
+        });
+
         document.querySelectorAll('.action-btn').forEach(btn => {
-            btn.addEventListener('click', () => { if (window.currentGameInstance) window.currentGameInstance.setActionMode(btn.dataset.action); });
+            btn.addEventListener('click', () => {
+                if (window.currentGameInstance) window.currentGameInstance.setActionMode(btn.dataset.action);
+            });
+        });
+
+        // --- Модальное окно ---
+        document.getElementById('modal-overlay').addEventListener('click', (e) => {
+            if (e.target.id === 'modal-overlay' && this.modalResolver) {
+                this.modalResolver(false);
+                this.hideModal();
+            }
         });
 
         this._buildTools();
@@ -217,7 +243,8 @@ const UI = {
                     const map = Storage.loadMap(name);
                     if (!map) return;
                     if (!map.soldiers.some(s => s.team === 'LAZAR') || !map.soldiers.some(s => s.team === 'CERBER')) {
-                        alert('Нужны юниты обеих команд!'); return;
+                        this.showModal('Ошибка', 'На карте должны быть юниты обеих команд!', [{label: 'ОК'}]);
+                        return;
                     }
                     this.currentMapName = name; this.currentMapData = map;
                     this.showScreen('teamSelect');
@@ -230,7 +257,13 @@ const UI = {
                 editBtn.onclick = (e) => { e.stopPropagation(); const m = Storage.loadMap(name); if(m) this.openEditor(m, name); };
                 const delBtn = document.createElement('button');
                 delBtn.textContent = 'Удалить';
-                delBtn.onclick = (e) => { e.stopPropagation(); if(confirm(`Удалить «${name}»?`)) { Storage.deleteMap(name); this.renderMapList(false); } };
+                delBtn.onclick = async (e) => {
+                    e.stopPropagation();
+                    if (await this.showConfirm('Удаление', `Удалить карту «${name}»?`)) {
+                        Storage.deleteMap(name);
+                        this.renderMapList(false);
+                    }
+                };
                 actions.appendChild(editBtn); actions.appendChild(delBtn);
                 item.appendChild(actions);
             }
@@ -424,12 +457,68 @@ const UI = {
     },
 
     showMessage(msg) {
-        const turnInfo = document.getElementById('turn-info');
-        turnInfo.textContent = msg;
-        clearTimeout(this._msgTimer);
-        this._msgTimer = setTimeout(() => {
-            if (window.currentGameInstance) this.renderGameState(window.currentGameInstance);
-        }, 2500);
+        const consoleBox = document.getElementById('console-log');
+        if (!consoleBox) return;
+        const el = document.createElement('div');
+        el.className = 'console-msg';
+        el.textContent = `> ${msg}`;
+        consoleBox.appendChild(el);
+        setTimeout(() => { el.remove(); }, 3000);
+    },
+
+    // --- Модальные окна ---
+    showModal(title, text, buttons) {
+        document.getElementById('modal-title').textContent = title;
+        document.getElementById('modal-text').textContent = text;
+
+        const btnContainer = document.getElementById('modal-buttons');
+        btnContainer.innerHTML = '';
+
+        buttons.forEach(b => {
+            const btn = document.createElement('button');
+            btn.className = 'menu-btn ' + (b.class || '');
+            btn.textContent = b.label;
+            btn.onclick = () => {
+                if (b.onClick) b.onClick();
+                this.hideModal();
+            };
+            btnContainer.appendChild(btn);
+        });
+
+        document.getElementById('modal-overlay').classList.add('active');
+    },
+
+    hideModal() {
+        document.getElementById('modal-overlay').classList.remove('active');
+        this.modalResolver = null;
+    },
+
+    showConfirm(title, text) {
+        return new Promise((resolve) => {
+            this.modalResolver = resolve;
+            this.showModal(title, text, [
+                { label: 'Да', class: 'modal-btn-danger', onClick: () => resolve(true) },
+                { label: 'Отмена', class: 'secondary', onClick: () => resolve(false) }
+            ]);
+        });
+    },
+
+    showGameOver(win) {
+        const overlay = document.getElementById('game-overlay');
+        const title = document.getElementById('overlay-title');
+        const desc = document.getElementById('overlay-desc');
+
+        if (win) {
+            title.textContent = 'ПОБЕДА';
+            title.style.color = '#9f9';
+            desc.textContent = 'Вражеская команда уничтожена.';
+        } else {
+            title.textContent = 'ПОРАЖЕНИЕ';
+            title.style.color = '#f88';
+            desc.textContent = 'Ваша команда уничтожена.';
+        }
+
+        overlay.classList.add('active');
     },
 
     showScreen(key) {

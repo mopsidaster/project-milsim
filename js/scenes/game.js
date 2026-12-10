@@ -4,18 +4,17 @@ class Game {
         this.ctx = canvas.getContext('2d');
         this.canvas.width = SCREEN_WIDTH;
         this.canvas.height = SCREEN_HEIGHT;
+        this.canvas.style.width = SCREEN_WIDTH + 'px';
+        this.canvas.style.height = SCREEN_HEIGHT + 'px';
+        this.canvas.style.display = 'block';
 
-        // --- ЗУМ И КАМЕРА ---
         this.zoom = 1.0;
         this.cameraX = 0;
         this.cameraY = 0;
         this.isDragging = false;
         this.lastMouseX = 0;
         this.lastMouseY = 0;
-
-        // Клавиши WASD
-        this.keys = { w: false, a: false, s: false, d: false,
-                      up: false, left: false, down: false, right: false };
+        this.keys = { w: false, a: false, s: false, d: false };
 
         this.map = mapData;
         this.playerTeam = playerTeam;
@@ -39,8 +38,7 @@ class Game {
         this._bindKeyboard();
         this._updateVisibility();
 
-        // Запускаем цикл анимации (для плавного движения камеры)
-        this.lastTime = performance.now();
+        this._lastUpdateTime = performance.now();
         this._animationFrame = requestAnimationFrame((t) => this._update(t));
     }
 
@@ -52,7 +50,6 @@ class Game {
         window.removeEventListener('keyup', this._onKeyUp);
     }
 
-    // --- Клавиатура ---
     _bindKeyboard() {
         this._onKeyDown = (e) => {
             if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') this.keys.w = true;
@@ -70,23 +67,18 @@ class Game {
         window.addEventListener('keyup', this._onKeyUp);
     }
 
-    // --- Цикл обновления (для плавной камеры) ---
     _update(time) {
-        if (!this._lastUpdateTime) this._lastUpdateTime = time;
-        const dt = (time - this._lastUpdateTime) / 1000; // в секундах
+        const dt = (time - this._lastUpdateTime) / 1000;
         this._lastUpdateTime = time;
 
-        // Скорость камеры (пикселей в секунду)
         const speed = 300;
         let dx = 0, dy = 0;
-
         if (this.keys.w) dy -= speed * dt;
         if (this.keys.s) dy += speed * dt;
         if (this.keys.a) dx -= speed * dt;
         if (this.keys.d) dx += speed * dt;
 
         if (dx !== 0 || dy !== 0) {
-            // Двигаем камеру с учетом зума
             this.cameraX += dx / this.zoom;
             this.cameraY += dy / this.zoom;
             this._clampCamera();
@@ -96,24 +88,18 @@ class Game {
         this._animationFrame = requestAnimationFrame((t) => this._update(t));
     }
 
-    // --- Остальные методы ---
+    resetCamera() {
+        this.zoom = 1.0;
+        this.cameraX = 0;
+        this.cameraY = 0;
+        this._clampCamera();
+        this.render();
+    }
+
     setActionMode(mode) {
         if (!this.selectedSoldier || this.phase !== 'PLAYER') return;
         this.actionMode = mode;
         this.onStateChange();
-        this.render();
-    }
-
-    resetCamera() {
-        // Возвращаем исходный зум и позицию
-        this.zoom = 1.0;
-        this.cameraX = 0;
-        this.cameraY = 0;
-
-        // Ограничиваем камеру (на случай, если карта маленькая)
-        this._clampCamera();
-
-        // Перерисовываем сцену
         this.render();
     }
 
@@ -203,7 +189,7 @@ class Game {
         const weapon = WEAPONS[enemy.weaponType];
         if (nearestDist <= weapon.range && enemy.shotsLeft > 0) {
             if (enemy.weaponType === 'RPG7') {
-                Assets.playSound(weapon.sound, 0.6);
+                Assets.playSound('SOUND_RPG', 0.6);
                 this.map.soldiers.forEach(s => {
                     if (s.team === this.playerTeam && this._dist(s.x, s.y, nearest.x, nearest.y) <= 4) {
                         if (s.isVehicle) s.takeDamage(WEAPONS.RPG7.hpDmg, WEAPONS.RPG7.armorDmg);
@@ -223,7 +209,7 @@ class Game {
     }
 
     _resolveBtrShot(attacker, target) {
-        Assets.playSound(BTR_STATS.sound, 0.6);
+        Assets.playSound('SOUND_BTR', 0.7);
 
         if (target.isVehicle) {
             target.takeDamage(5, 15);
@@ -305,7 +291,6 @@ class Game {
         });
 
         this.canvas.addEventListener('mousedown', (e) => {
-            // Зажатие средней кнопки или Shift + ЛКМ для перемещения
             if (e.button === 1 || (e.button === 0 && e.shiftKey)) {
                 this.isDragging = true;
                 this.lastMouseX = e.clientX;
@@ -321,16 +306,35 @@ class Game {
             }
         });
 
+        // === ДВОЙНОЙ КЛИК: БЫСТРЫЙ ПРОСМОТР ИНФОРМАЦИИ ===
+        this.canvas.addEventListener('dblclick', (e) => {
+            if (this.phase !== 'PLAYER') return;
+            const { x, y } = coords(e);
+            const clicked = this.map.getSoldierAt(x, y);
+
+            if (clicked) {
+                // Если двойной клик по врагу — показываем его характеристики, но не выбираем как активного
+                if (clicked.team === this.enemyTeam && this.visibleEnemies.has(clicked.id)) {
+                    this.onSoldierSelected(clicked); // Показывает инфу в панели
+                }
+                // Если двойной клик по своему БТР — выбираем его
+                else if (clicked.team === this.playerTeam && clicked.isVehicle) {
+                    this.selectedSoldier = clicked;
+                    this.actionMode = 'MOVE';
+                    this.onSoldierSelected(clicked);
+                    this.onStateChange();
+                    this.render();
+                }
+            }
+        });
+
         window.addEventListener('mouseup', () => { this.isDragging = false; });
 
-        // Зум к центру экрана
         this.canvas.addEventListener('wheel', (e) => {
             e.preventDefault();
-
             const zoomDirection = e.deltaY < 0 ? 1 : -1;
             const zoomFactor = 1 + (CONFIG.ZOOM_STEP * zoomDirection);
             const newZoom = Math.max(CONFIG.MIN_ZOOM, Math.min(CONFIG.MAX_ZOOM, this.zoom * zoomFactor));
-
             if (newZoom === this.zoom) return;
 
             const centerScreenX = this.canvas.width / 2;
@@ -339,7 +343,6 @@ class Game {
             const worldCenterY = (centerScreenY / this.zoom) + this.cameraY;
 
             this.zoom = newZoom;
-
             this.cameraX = worldCenterX - (centerScreenX / this.zoom);
             this.cameraY = worldCenterY - (centerScreenY / this.zoom);
 
@@ -359,157 +362,188 @@ class Game {
         const clicked = this.map.getSoldierAt(x, y);
         const tile = this.map.getTile(x, y);
 
-        if (this.selectedSoldier) {
-            if (this.actionMode === 'ENTER') {
-                if (clicked && clicked.isVehicle && clicked.team === this.playerTeam) {
-                    this._enterVehicle(this.selectedSoldier, clicked);
-                } else {
-                    this.onMessage('Выберите союзный БТР для посадки');
-                }
-                return;
-            }
-
-            if (this.actionMode === 'EXIT') {
-                if (this.selectedSoldier.isVehicle && this.selectedSoldier.passengers.length > 0) {
-                    const spots = [
-                        {x: x - 1, y: y}, {x: x + 2, y: y},
-                        {x: x, y: y - 1}, {x: x + 1, y: y - 1},
-                        {x: x, y: y + 1}, {x: x + 1, y: y + 1}
-                    ];
-                    let targetSpot = null;
-                    for (let spot of spots) {
-                        if (spot.x === x && spot.y === y) { targetSpot = spot; break; }
-                    }
-                    if (!targetSpot) {
-                        for (let spot of spots) {
-                            const t = this.map.getTile(spot.x, spot.y);
-                            if (t && t.passable && !this.map.getSoldierAt(spot.x, spot.y)) { targetSpot = spot; break; }
-                        }
-                    }
-
-                    if (targetSpot) {
-                        const t = this.map.getTile(targetSpot.x, targetSpot.y);
-                        if (t && t.passable && !this.map.getSoldierAt(targetSpot.x, targetSpot.y)) {
-                            const p = this.selectedSoldier.passengers.pop();
-                            p.x = targetSpot.x; p.y = targetSpot.y; p.isDead = false;
-                            this.map.addSoldier(p);
-                            this._updateVisibility();
-                            this.onMessage('Пассажир высажен');
-                            this.actionMode = 'MOVE';
-                            this.onStateChange(); this.render(); return;
-                        }
-                    }
-                    this.onMessage('Нет места для высадки');
-                }
-                return;
-            }
-
-            if (this.actionMode === 'MOVE') {
-                if (clicked && clicked.isVehicle && clicked.team === this.playerTeam && !this.selectedSoldier.isVehicle) {
-                    this._enterVehicle(this.selectedSoldier, clicked);
-                    return;
-                }
-                if (!tile || !tile.passable) return;
-                if (this.map.getSoldierAt(x, y)) return;
-
-                if (this.selectedSoldier.isVehicle) {
-                    const nextTile = this.map.getTile(x + 1, y);
-                    if (!nextTile || !nextTile.passable || this.map.getSoldierAt(x + 1, y)) return;
-                }
-
-                const dist = this._dist(this.selectedSoldier.x, this.selectedSoldier.y, x, y);
-                let maxMove = this.selectedSoldier.movePointsLeft;
-
-                if (tile.type === 'ROAD' && !this.selectedSoldier.roadBonusUsed) {
-                    maxMove += this.selectedSoldier.isVehicle ? 2 : 1;
-                }
-
-                if (dist > maxMove) { this.onMessage(`Осталось шагов: ${this.selectedSoldier.movePointsLeft}`); return; }
-
-                this.selectedSoldier.movePointsLeft -= dist;
-
-                if (tile.type === 'ROAD' && !this.selectedSoldier.roadBonusUsed) {
-                    this.selectedSoldier.roadBonusUsed = true;
-                    this.selectedSoldier.movePointsLeft += this.selectedSoldier.isVehicle ? 2 : 1;
-                    this.onMessage(`Дорога: +${this.selectedSoldier.isVehicle ? 2 : 1} хода!`);
-                }
-
-                this.selectedSoldier.x = x; this.selectedSoldier.y = y;
-                this._checkMelee(); this._updateVisibility(); this.onStateChange(); this.render(); return;
-            }
-
-            if (this.actionMode === 'SHOOT') {
-                if (!clicked || clicked.team !== this.enemyTeam) return;
-                if (!this.visibleEnemies.has(clicked.id)) { this.onMessage('Вы не видите эту цель'); return; }
-                if (this.selectedSoldier.shotsLeft <= 0) { this.onMessage('Выстрелы на этот ход закончились'); return; }
-                const dist = this._dist(this.selectedSoldier.x, this.selectedSoldier.y, x, y);
-
-                if (this.selectedSoldier.weaponType === 'RPG7') {
-                    if (dist > WEAPONS.RPG7.range) { this.onMessage('Слишком далеко'); return; }
-                    Assets.playSound('SOUND_AK74', 0.8);
-                    this.map.soldiers.forEach(s => {
-                        if (s.team === this.enemyTeam && this._dist(s.x, s.y, x, y) <= 4) {
-                            if (s.isVehicle) s.takeDamage(WEAPONS.RPG7.hpDmg, WEAPONS.RPG7.armorDmg);
-                            else s.takeDamage(Math.floor(WEAPONS.RPG7.hpDmg / 2), 0);
-                        }
-                    });
-                    this.onMessage('РПГ-7 взрыв!');
-                    this.selectedSoldier.shotsLeft--; this.actionMode = 'MOVE';
-                    this._cleanupDead(); this._checkWin(); this.onStateChange(); this.render(); return;
-                } else if (this.selectedSoldier.isVehicle) {
-                    if (dist > BTR_STATS.range) { this.onMessage('Слишком далеко'); return; }
-                    this._resolveBtrShot(this.selectedSoldier, clicked);
-                    this.selectedSoldier.shotsLeft--; this.actionMode = 'MOVE'; this.onStateChange(); this.render(); return;
-                } else {
-                    const weapon = WEAPONS[this.selectedSoldier.weaponType];
-                    if (dist > weapon.range) { this.onMessage(`Слишком далеко (макс ${weapon.range})`); return; }
-                    this._resolveShot(this.selectedSoldier, clicked, weapon, dist);
-                    this.selectedSoldier.shotsLeft--; this.actionMode = 'MOVE'; this.onStateChange(); this.render(); return;
-                }
-            }
-
-            if (this.actionMode === 'HEAL') {
-                if (!clicked || clicked.team !== this.playerTeam) return;
-                const medic = this.selectedSoldier;
-                if (medic.classType !== 'MEDIC' || !medic.hasMedicCharge) return;
-                if (this._dist(medic.x, medic.y, x, y) > 3) return;
-                clicked.hp = clicked.maxHp; medic.hasMedicCharge = false;
-                this.actionMode = 'MOVE'; this.onMessage('Вылечен'); this.onStateChange(); this.render(); return;
-            }
-
-            if (this.actionMode === 'BINOCULAR') {
-                const scout = this.selectedSoldier;
-                if (scout.classType !== 'SCOUT' || scout.binocularUses <= 0) return;
-                if (this._dist(scout.x, scout.y, x, y) > 4) return;
-                for (let dx = -4; dx <= 4; dx++) {
-                    for (let dy = -4; dy <= 4; dy++) this.tempVisibleTiles.set(`${x + dx},${y + dy}`, 2);
-                }
-                scout.binocularUses--; this.actionMode = 'MOVE';
-                this.onMessage(`Область разведана`); this._updateVisibility(); this.onStateChange(); this.render(); return;
-            }
+        // === 1. ПРИОРИТЕТ: ПОСАДКА В БТР ===
+        if (this.selectedSoldier && !this.selectedSoldier.isVehicle &&
+            clicked && clicked.isVehicle && clicked.team === this.playerTeam) {
+            this._enterVehicle(this.selectedSoldier, clicked);
+            return;
         }
 
+        // === 2. ВЫБОР СВОЕГО ЮНИТА ===
         if (clicked && clicked.team === this.playerTeam) {
-            if (this.selectedSoldier === clicked) return;
+            if (this.selectedSoldier === clicked) return; // Уже выбран
             this.selectedSoldier = clicked;
             this.actionMode = 'MOVE';
             this.onSoldierSelected(clicked);
             this.onStateChange();
             this.render();
-            return;
+            return; // Выходим, чтобы не сработало движение
         }
 
+        // Если ничего не выбрано, а кликнули на врага — показываем инфу о нём
         if (!this.selectedSoldier) {
             if (clicked && clicked.team === this.enemyTeam && this.visibleEnemies.has(clicked.id)) {
                 this.onSoldierSelected(clicked);
             }
             return;
         }
+
+        // === 3. ДЕЙСТВИЯ С ВЫБРАННЫМ ЮНИТОМ ===
+        if (this.actionMode === 'ENTER') {
+            if (clicked && clicked.isVehicle && clicked.team === this.playerTeam) {
+                this._enterVehicle(this.selectedSoldier, clicked);
+            } else {
+                this.onMessage('Выберите союзный БТР для посадки');
+            }
+            return;
+        }
+
+        if (this.actionMode === 'EXIT') {
+            if (this.selectedSoldier.isVehicle && this.selectedSoldier.passengers.length > 0) {
+                const v = this.selectedSoldier;
+                const spots = [
+                    {x: v.x - 1, y: v.y}, {x: v.x + 2, y: v.y},
+                    {x: v.x, y: v.y - 1}, {x: v.x + 1, y: v.y - 1},
+                    {x: v.x, y: v.y + 1}, {x: v.x + 1, y: v.y + 1}
+                ];
+                let targetSpot = null;
+                for (let spot of spots) {
+                    if (spot.x === x && spot.y === y) {
+                        const t = this.map.getTile(spot.x, spot.y);
+                        if (t && t.passable && !this.map.getSoldierAt(spot.x, spot.y)) {
+                            targetSpot = spot; break;
+                        }
+                    }
+                }
+                if (!targetSpot) {
+                    for (let spot of spots) {
+                        const t = this.map.getTile(spot.x, spot.y);
+                        if (t && t.passable && !this.map.getSoldierAt(spot.x, spot.y)) {
+                            targetSpot = spot; break;
+                        }
+                    }
+                }
+                if (targetSpot) {
+                    const p = v.passengers.pop();
+                    p.x = targetSpot.x; p.y = targetSpot.y; p.isDead = false;
+                    this.map.addSoldier(p);
+                    this._updateVisibility();
+                    this.onMessage('Пассажир высажен');
+                    this.actionMode = 'MOVE';
+                    this.onStateChange(); this.render(); return;
+                }
+                this.onMessage('Нет места для высадки');
+            }
+            return;
+        }
+
+        if (this.actionMode === 'MOVE') {
+            if (!tile || !tile.passable) return;
+            if (this.map.getSoldierAt(x, y)) return;
+
+            if (this.selectedSoldier.isVehicle) {
+                const nextTile = this.map.getTile(x + 1, y);
+                if (!nextTile || !nextTile.passable || this.map.getSoldierAt(x + 1, y)) return;
+            }
+
+            const dist = this._dist(this.selectedSoldier.x, this.selectedSoldier.y, x, y);
+            let maxMove = this.selectedSoldier.movePointsLeft;
+
+            if (tile.type === 'ROAD' && !this.selectedSoldier.roadBonusUsed) {
+                maxMove += this.selectedSoldier.isVehicle ? 2 : 1;
+            }
+
+            if (dist > maxMove) { this.onMessage(`Осталось шагов: ${this.selectedSoldier.movePointsLeft}`); return; }
+
+            this.selectedSoldier.movePointsLeft -= dist;
+
+            if (tile.type === 'ROAD' && !this.selectedSoldier.roadBonusUsed) {
+                this.selectedSoldier.roadBonusUsed = true;
+                this.selectedSoldier.movePointsLeft += this.selectedSoldier.isVehicle ? 2 : 1;
+                this.onMessage(`Дорога: +${this.selectedSoldier.isVehicle ? 2 : 1} хода!`);
+            }
+
+            this.selectedSoldier.x = x; this.selectedSoldier.y = y;
+            this._checkMelee(); this._updateVisibility(); this.onStateChange(); this.render(); return;
+        }
+
+        if (this.actionMode === 'SHOOT') {
+            if (!clicked || clicked.team !== this.enemyTeam) return;
+            if (!this.visibleEnemies.has(clicked.id)) { this.onMessage('Вы не видите эту цель'); return; }
+            if (this.selectedSoldier.shotsLeft <= 0) { this.onMessage('Выстрелы на этот ход закончились'); return; }
+            const dist = this._dist(this.selectedSoldier.x, this.selectedSoldier.y, x, y);
+
+            if (this.selectedSoldier.weaponType === 'RPG7') {
+                if (dist > WEAPONS.RPG7.range) { this.onMessage('Слишком далеко'); return; }
+                Assets.playSound('SOUND_RPG', 0.8);
+                this.map.soldiers.forEach(s => {
+                    if (s.team === this.enemyTeam && this._dist(s.x, s.y, x, y) <= 4) {
+                        if (s.isVehicle) s.takeDamage(WEAPONS.RPG7.hpDmg, WEAPONS.RPG7.armorDmg);
+                        else s.takeDamage(Math.floor(WEAPONS.RPG7.hpDmg / 2), 0);
+                    }
+                });
+                this.onMessage('РПГ-7 взрыв!');
+                this.selectedSoldier.shotsLeft--;
+                this.actionMode = 'MOVE';
+                this.onStateChange();
+                this._cleanupDead(); this._checkWin(); this.render(); return;
+            } else if (this.selectedSoldier.isVehicle) {
+                if (dist > BTR_STATS.range) { this.onMessage('Слишком далеко'); return; }
+                this._resolveBtrShot(this.selectedSoldier, clicked);
+                this.selectedSoldier.shotsLeft--;
+                this.actionMode = 'MOVE';
+                this.onStateChange();
+                this.render(); return;
+            } else {
+                const weapon = WEAPONS[this.selectedSoldier.weaponType];
+                if (dist > weapon.range) { this.onMessage(`Слишком далеко (макс ${weapon.range})`); return; }
+                this._resolveShot(this.selectedSoldier, clicked, weapon, dist);
+                this.selectedSoldier.shotsLeft--;
+                this.actionMode = 'MOVE';
+                this.onStateChange();
+                this.render(); return;
+            }
+        }
+
+        if (this.actionMode === 'HEAL') {
+            if (!clicked || clicked.team !== this.playerTeam) return;
+            const medic = this.selectedSoldier;
+            if (medic.classType !== 'MEDIC' || !medic.hasMedicCharge) return;
+            if (this._dist(medic.x, medic.y, x, y) > 3) return;
+            clicked.hp = clicked.maxHp; medic.hasMedicCharge = false;
+            this.actionMode = 'MOVE'; this.onMessage('Вылечен'); this.onStateChange(); this.render(); return;
+        }
+
+        if (this.actionMode === 'BINOCULAR') {
+            const scout = this.selectedSoldier;
+            if (scout.classType !== 'SCOUT' || scout.binocularUses <= 0) return;
+            if (this._dist(scout.x, scout.y, x, y) > 4) return;
+            for (let dx = -4; dx <= 4; dx++) {
+                for (let dy = -4; dy <= 4; dy++) this.tempVisibleTiles.set(`${x + dx},${y + dy}`, 2);
+            }
+            scout.binocularUses--; this.actionMode = 'MOVE';
+            this.onMessage(`Область разведана`); this._updateVisibility(); this.onStateChange(); this.render(); return;
+        }
     }
 
     _enterVehicle(soldier, vehicle) {
+        if (soldier.isVehicle) {
+            this.onMessage('В БТР можно сажать только пехоту');
+            return;
+        }
+
+        const dist1 = this._dist(soldier.x, soldier.y, vehicle.x, vehicle.y);
+        const dist2 = this._dist(soldier.x, soldier.y, vehicle.x + 1, vehicle.y);
+        const minDist = Math.min(dist1, dist2);
+
+        if (minDist > 1) {
+            this.onMessage('Слишком далеко для посадки. Подойдите ближе к БТР.');
+            return;
+        }
+
         soldier.isDead = true;
         vehicle.passengers.push(soldier);
+
         this.selectedSoldier = vehicle;
         this.onSoldierSelected(vehicle);
         this.actionMode = 'MOVE';
@@ -519,7 +553,8 @@ class Game {
     }
 
     _resolveShot(attacker, target, weapon, dist) {
-        Assets.playSound(weapon.sound, 0.6);
+        if (weapon.sound) Assets.playSound(weapon.sound, 0.6);
+
         const tile = this.map.getTile(target.x, target.y);
         let hits = 0;
         for (let i = 0; i < weapon.shots; i++) {
@@ -569,27 +604,47 @@ class Game {
     }
 
     _checkWin() {
+        if (this.phase === 'GAME_OVER') return;
+
         const alive = {
-            player: this.map.soldiers.some(s => s.team === this.playerTeam),
-            enemy:  this.map.soldiers.some(s => s.team === this.enemyTeam),
+            player: this.map.soldiers.some(s => s.team === this.playerTeam && !s.isDead),
+            enemy:  this.map.soldiers.some(s => s.team === this.enemyTeam && !s.isDead),
         };
-        if (!alive.player) { this.phase = 'GAME_OVER'; this.onMessage('Вы проиграли'); setTimeout(() => alert('Вы проиграли!'), 100); }
-        else if (!alive.enemy) { this.phase = 'GAME_OVER'; this.onMessage('Вы победили!'); setTimeout(() => alert('Вы победили!'), 100); }
+
+        if (!alive.player && !alive.enemy) return;
+
+        if (!alive.player) {
+            this.phase = 'GAME_OVER';
+            this.onMessage('Вы проиграли');
+            setTimeout(() => window.currentUI.showGameOver(false), 500);
+        } else if (!alive.enemy) {
+            this.phase = 'GAME_OVER';
+            this.onMessage('Вы победили!');
+            setTimeout(() => window.currentUI.showGameOver(true), 500);
+        }
         this.onStateChange();
     }
 
     _updateVisibility() {
         this.visibleEnemies.clear();
         const players = this.map.soldiers.filter(s => s.team === this.playerTeam && !s.isDead);
+
         players.forEach(ps => {
-            this.map.soldiers.filter(s => s.team === this.enemyTeam && !s.isDead).forEach(es => {
-                const dist = this._dist(ps.x, ps.y, es.x, es.y);
-                let visRange = ps.visibility;
-                const esTile = this.map.getTile(es.x, es.y);
-                if (esTile && esTile.type === 'FOREST' && es.revealedTurn === -1) visRange = Math.min(visRange, 2);
-                if (dist <= visRange) this.visibleEnemies.add(es.id);
+            const points = ps.isVehicle ? [{x: ps.x, y: ps.y}, {x: ps.x + 1, y: ps.y}] : [{x: ps.x, y: ps.y}];
+
+            points.forEach(pt => {
+                this.map.soldiers.filter(s => s.team === this.enemyTeam && !s.isDead).forEach(es => {
+                    const dist = this._dist(pt.x, pt.y, es.x, es.y);
+                    let visRange = ps.visibility;
+                    const esTile = this.map.getTile(es.x, es.y);
+                    if (esTile && esTile.type === 'FOREST' && es.revealedTurn === -1) {
+                        visRange = Math.min(visRange, 2);
+                    }
+                    if (dist <= visRange) this.visibleEnemies.add(es.id);
+                });
             });
         });
+
         for (const es of this.map.soldiers.filter(s => s.team === this.enemyTeam && !s.isDead)) {
             if (this.tempVisibleTiles.has(`${es.x},${es.y}`)) this.visibleEnemies.add(es.id);
         }
@@ -600,7 +655,10 @@ class Game {
 
     _isVisible(x, y) {
         for (const ps of this.map.soldiers.filter(s => s.team === this.playerTeam && !s.isDead)) {
-            if (this._dist(ps.x, ps.y, x, y) <= ps.visibility) return true;
+            const points = ps.isVehicle ? [{x: ps.x, y: ps.y}, {x: ps.x + 1, y: ps.y}] : [{x: ps.x, y: ps.y}];
+            for (let pt of points) {
+                if (this._dist(pt.x, pt.y, x, y) <= ps.visibility) return true;
+            }
         }
         return this.tempVisibleTiles.has(`${x},${y}`);
     }

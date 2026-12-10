@@ -5,14 +5,10 @@ const Assets = {
 
     musicVolume: parseFloat(localStorage.getItem('milsim_musicVol')) || 0.5,
     sfxVolume: parseFloat(localStorage.getItem('milsim_sfxVol')) || 0.8,
+    uiVolume: parseFloat(localStorage.getItem('milsim_uiVol')) || 0.8,
 
-    // Единый аудио-элемент для музыки (чтобы не было конфликтов загрузки)
-    bgMusic: null,
-    isMusicPlaying: false,
-    currentMusicKey: null,
-
-    // Сторожевой таймер
-    watchdog: null,
+    currentMenuMusic: null,
+    currentAmbientMusic: null,
 
     async load(list) {
         // Инициализация фонового плеера
@@ -61,12 +57,19 @@ const Assets = {
         return snd;
     },
 
-    // --- Управление музыкой ---
+    playUiSound(key, volumeMultiplier = 1.0) {
+        const original = this.sounds[key];
+        if (!original) return null;
+        const snd = original.cloneNode();
+        snd.volume = Math.min(1, this.uiVolume * volumeMultiplier);
+        snd.play().catch(() => {});
+        return snd;
+    },
+
     playMusic(index, loop = true) {
         if (!this.musicTracks || this.musicTracks.length === 0) return;
         if (index >= this.musicTracks.length) index = 0;
 
-        // Останавливаем предыдущую
         this.stopMusic();
 
         const file = this.musicTracks[index];
@@ -81,7 +84,6 @@ const Assets = {
             console.warn('Музыка ждет клика пользователя:', e.message);
         });
 
-        // Запускаем сторожевой таймер, если еще не запущен
         if (!this.watchdog) {
             this.watchdog = setInterval(() => this._watchdogCheck(), 1000);
         }
@@ -100,10 +102,8 @@ const Assets = {
         }
     },
 
-    // Проверка: если мы хотим играть, но музыка встала на паузу (баг браузера)
     _watchdogCheck() {
         if (this.isMusicPlaying && this.bgMusic && this.bgMusic.paused) {
-            // Если вкладка активна, а музыка не играет — запускаем
             if (document.visibilityState === 'visible') {
                 this.bgMusic.play().catch(() => {});
             }
@@ -119,5 +119,10 @@ const Assets = {
     setSfxVolume(val) {
         this.sfxVolume = val;
         localStorage.setItem('milsim_sfxVol', val);
+    },
+
+    setUiVolume(val) {
+        this.uiVolume = val;
+        localStorage.setItem('milsim_uiVol', val);
     }
 };

@@ -16,7 +16,8 @@ window.addEventListener('load', async () => {
             SOUND_AK74:  'assets/sounds/ak74.mp3',
             SOUND_MOSIN: 'assets/sounds/mosin.mp3',
             SOUND_MP5:   'assets/sounds/mp5.mp3',
-            SOUND_RPG:   'assets/sounds/rpg.mp3'
+            SOUND_RPG:   'assets/sounds/rpg.mp3',
+            SOUND_BTR:   'assets/sounds/btr.mp3'
         });
 
         const editor = new Editor(document.getElementById('editor-canvas'));
