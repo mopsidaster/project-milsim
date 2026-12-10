@@ -4,9 +4,9 @@ class Vehicle {
         this.team = team;
         this.x = x;
         this.y = y;
-        this.isBtr = true;   // Флаг для совместимости
-        this.isVehicle = true; // Флаг типа
-        this.width = 2;      // БТР занимает 2 клетки по горизонтали
+        this.isVehicle = true; // Главный флаг
+        this.isBtr = true;     // Оставим для совместимости
+        this.width = 2;
 
         this.maxHp = BTR_STATS.maxHp;
         this.hp = BTR_STATS.maxHp;
@@ -14,18 +14,18 @@ class Vehicle {
         this.armor = BTR_STATS.maxArmor;
         this.visibility = BTR_STATS.visibility;
 
-        this.passengers = []; // Солдаты внутри
+        this.passengers = [];
         this.isDead = false;
 
         this.movePointsLeft = CONFIG.MOVE_POINTS + 2;
-        this.shotsLeft = 1; // Строго 1 выстрел за ход
+        this.shotsLeft = 1;
         this.roadBonusUsed = false;
     }
 
     takeDamage(hpDmg, armorDmg) {
         this.armor -= armorDmg;
         if (this.armor < 0) {
-            this.hp += this.armor; // Остаток урона по броне переходит в HP
+            this.hp += this.armor;
             this.armor = 0;
         }
         this.hp -= hpDmg;

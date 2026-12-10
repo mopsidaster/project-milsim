@@ -17,22 +17,23 @@ const UI = {
 
         const initAudioOnce = () => {
             if (Assets.musicVolume > 0 && !Assets.currentMenuMusic) {
-                Assets.currentMenuMusic = Assets.playMusic('MUSIC_MENU_1', true);
+                Assets.currentMenuMusic = Assets.playRandomMenuMusic();
             }
             document.removeEventListener('click', initAudioOnce);
         };
         document.addEventListener('click', initAudioOnce);
 
-        // Меню
-        document.getElementById('btn-new-game').addEventListener('click', () => { Assets.stopMusic(); this.showScreen('maps'); this.renderMapList(true); });
-        document.getElementById('btn-editor').addEventListener('click', () => { Assets.stopMusic(); this.showScreen('maps'); this.renderMapList(false); });
-        document.getElementById('btn-settings').addEventListener('click', () => this.showScreen('settings'));
-
-        // Настройки
+        // --- Настройки (установка значений из памяти) ---
         const volMusic = document.getElementById('vol-music');
         const volSfx = document.getElementById('vol-sfx');
         const volMusicVal = document.getElementById('vol-music-val');
         const volSfxVal = document.getElementById('vol-sfx-val');
+
+        // Применяем сохраненные значения к UI
+        volMusic.value = Assets.musicVolume;
+        volSfx.value = Assets.sfxVolume;
+        volMusicVal.textContent = Math.round(Assets.musicVolume * 100) + '%';
+        volSfxVal.textContent = Math.round(Assets.sfxVolume * 100) + '%';
 
         volMusic.addEventListener('input', (e) => {
             const val = parseFloat(e.target.value);
@@ -46,44 +47,92 @@ const UI = {
             volSfxVal.textContent = Math.round(val * 100) + '%';
         });
 
-        document.getElementById('btn-skip-track').addEventListener('click', () => {
-            if (Assets.currentMenuMusic) Assets.stopMusic();
-            const tracks = ['MUSIC_MENU_1', 'MUSIC_MENU_2'];
-            const randomTrack = tracks[Math.floor(Math.random() * tracks.length)];
-            Assets.currentMenuMusic = Assets.playMusic(randomTrack, true);
+        // --- Меню ---
+        document.getElementById('btn-new-game').addEventListener('click', () => {
+            this.showScreen('maps');
+            this.renderMapList(true);
         });
 
-        document.getElementById('btn-close-settings').addEventListener('click', () => this.showScreen('menu'));
+        document.getElementById('btn-editor').addEventListener('click', () => {
+            this.showScreen('maps');
+            this.renderMapList(false);
+        });
 
-        // Карты
+        document.getElementById('btn-settings').addEventListener('click', () => this.showScreen('settings'));
+
+        document.getElementById('btn-skip-track').addEventListener('click', () => {
+            if (Assets.currentMenuMusic) Assets.stopMusic();
+            Assets.currentMenuMusic = Assets.playRandomMenuMusic();
+        });
+
+        document.getElementById('btn-close-settings').addEventListener('click', () => {
+            this.showScreen('menu');
+            if (!Assets.currentMenuMusic && Assets.musicTracks.length > 0) {
+                Assets.currentMenuMusic = Assets.playRandomMenuMusic();
+            }
+        });
+
+        // --- Карты ---
         document.getElementById('btn-create-map').addEventListener('click', () => {
             const name = prompt('Название новой карты:', 'Карта ' + (Storage.listMapNames().length + 1));
             if (!name || Storage.hasMap(name)) return;
             this.openEditor(new GameMap(), name);
         });
-        document.getElementById('btn-back-to-menu').addEventListener('click', () => this.showScreen('menu'));
+        document.getElementById('btn-back-to-menu').addEventListener('click', () => {
+            this.showScreen('menu');
+            // Включаем музыку, если её нет
+            if (!Assets.currentMenuMusic && Assets.musicTracks.length > 0) {
+                Assets.currentMenuMusic = Assets.playRandomMenuMusic();
+            }
+        });
 
-        // Редактор
+        // --- Редактор ---
         document.getElementById('btn-save-map').addEventListener('click', () => {
             Storage.saveMap(this.editor.mapName, this.editor.map);
             alert(`Карта «${this.editor.mapName}» сохранена`);
         });
-        document.getElementById('btn-exit-editor').addEventListener('click', () => this.showScreen('menu'));
 
-        // Выбор команды
+        document.getElementById('btn-exit-editor').addEventListener('click', () => {
+            this.showScreen('menu');
+            // Включаем музыку, если её нет
+            if (!Assets.currentMenuMusic && Assets.musicTracks.length > 0) {
+                Assets.currentMenuMusic = Assets.playRandomMenuMusic();
+            }
+        });
+
+        // --- Выбор команды ---
         document.getElementById('btn-team-lazar').addEventListener('click', () => this.startDistribute('LAZAR'));
         document.getElementById('btn-team-cerber').addEventListener('click', () => this.startDistribute('CERBER'));
-        document.getElementById('btn-back-from-team').addEventListener('click', () => this.showScreen('maps'));
-
-        // Распределение
-        document.getElementById('btn-finish-distribute').addEventListener('click', () => this.finishDistribute());
-        document.getElementById('btn-cancel-distribute').addEventListener('click', () => this.showScreen('menu'));
-
-        // Игра
-        document.getElementById('btn-end-turn').addEventListener('click', () => { if (window.currentGameInstance) window.currentGameInstance.endPlayerTurn(); });
-        document.getElementById('btn-quit-game').addEventListener('click', () => {
-            if (confirm('Сдаться и выйти в меню?')) { if (window.currentGameInstance) window.currentGameInstance.destroy(); this.showScreen('menu'); }
+        document.getElementById('btn-back-from-team').addEventListener('click', () => {
+            this.showScreen('maps');
+            if (!Assets.currentMenuMusic && Assets.musicTracks.length > 0) {
+                Assets.currentMenuMusic = Assets.playRandomMenuMusic();
+            }
         });
+
+        // --- Распределение ---
+        document.getElementById('btn-finish-distribute').addEventListener('click', () => this.finishDistribute());
+        document.getElementById('btn-cancel-distribute').addEventListener('click', () => {
+            this.showScreen('menu');
+            if (!Assets.currentMenuMusic && Assets.musicTracks.length > 0) {
+                Assets.currentMenuMusic = Assets.playRandomMenuMusic();
+            }
+        });
+
+        // --- Игра ---
+        document.getElementById('btn-end-turn').addEventListener('click', () => { if (window.currentGameInstance) window.currentGameInstance.endPlayerTurn(); });
+
+        document.getElementById('btn-quit-game').addEventListener('click', () => {
+            if (confirm('Сдаться и выйти в меню?')) {
+                if (window.currentGameInstance) window.currentGameInstance.destroy();
+                this.showScreen('menu');
+                // Возвращаем музыку меню
+                if (!Assets.currentMenuMusic && Assets.musicTracks.length > 0) {
+                    Assets.currentMenuMusic = Assets.playRandomMenuMusic();
+                }
+            }
+        });
+
         document.querySelectorAll('.action-btn').forEach(btn => {
             btn.addEventListener('click', () => { if (window.currentGameInstance) window.currentGameInstance.setActionMode(btn.dataset.action); });
         });

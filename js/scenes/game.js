@@ -5,7 +5,6 @@ class Game {
         this.canvas.width = SCREEN_WIDTH;
         this.canvas.height = SCREEN_HEIGHT;
 
-        // --- ЗУМ И КАМЕРА ---
         this.zoom = 1.0;
         this.cameraX = 0;
         this.cameraY = 0;
@@ -25,7 +24,8 @@ class Game {
         this.hover = { x: -1, y: -1 };
         this.tempVisibleTiles = new Map();
 
-        this.currentAmbient = Assets.playMusic('SOUND_AMBIENT', true);
+        // Музыка меню останавливается, запускается эмбиент
+        this.currentAmbient = Assets.playRandomMenuMusic();
 
         this.onStateChange = () => {};
         this.onSoldierSelected = () => {};
@@ -109,7 +109,6 @@ class Game {
 
         if (!nearest) return;
 
-        // --- ЛОГИКА БТР ---
         if (enemy.isVehicle) {
             if (nearestDist <= BTR_STATS.range && enemy.shotsLeft > 0) {
                 this._resolveBtrShot(enemy, nearest);
@@ -120,7 +119,6 @@ class Game {
             return;
         }
 
-        // --- ЛОГИКА ПЕХОТЫ ---
         if (enemy.classType === 'MEDIC' && enemy.hasMedicCharge) {
             const woundedAlly = this.map.soldiers.find(s =>
                 s.team === this.enemyTeam && !s.isDead && s.id !== enemy.id &&
@@ -159,11 +157,9 @@ class Game {
         Assets.playSound(BTR_STATS.sound, 0.6);
 
         if (target.isVehicle) {
-            // БТР по БТР: 15 урона по броне, 5 по HP
             target.takeDamage(5, 15);
             this.onMessage(`БТР нанёс 15 урона по броне!`);
         } else {
-            // БТР по пехоте: сносит броню (99) и наносит 5 HP
             target.takeDamage(5, 99);
             this.onMessage(`БТР уничтожил пехоту!`);
         }
@@ -541,11 +537,9 @@ class Game {
         const ctx = this.ctx;
         const ts = CONFIG.TILE_SIZE;
 
-        // Очистка
         ctx.fillStyle = '#000';
         ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
 
-        // Применяем зум и камеру
         ctx.save();
         ctx.scale(this.zoom, this.zoom);
         ctx.translate(-this.cameraX, -this.cameraY);
@@ -572,7 +566,6 @@ class Game {
                     const tile = this.map.getTile(nx, ny);
                     if (!tile || !tile.passable) continue;
                     if (this.map.getSoldierAt(nx, ny)) continue;
-                    // Проверка для БТР (вторая клетка)
                     if (s.isVehicle) {
                         const t2 = this.map.getTile(nx + 1, ny);
                         if (!t2 || !t2.passable || this.map.getSoldierAt(nx + 1, ny)) continue;

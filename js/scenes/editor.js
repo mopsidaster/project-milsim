@@ -76,13 +76,15 @@ class Editor {
             const team = this.currentTool.split('_')[1];
             const isBtr = this.currentTool.includes('BTR');
 
-            const teamCount = this.map.soldiers.filter(s => s.team === team && s.isBtr === isBtr).length;
+            // Считаем количество юнитов этого типа
+            const teamCount = this.map.soldiers.filter(s => s.team === team && s.isVehicle === isBtr).length;
             if (isBtr && teamCount >= 1) return; // Только 1 БТР
             if (!isBtr && teamCount >= 5) return; // Макс 5 солдат
 
             const tile = this.map.getTile(x, y);
             if (!tile || !tile.passable) return;
 
+            // Для БТР проверяем 2 клетки
             if (isBtr) {
                 const tile2 = this.map.getTile(x + 1, y);
                 if (!tile2 || !tile2.passable) return;
@@ -91,11 +93,13 @@ class Editor {
                 if (this.map.getSoldierAt(x, y)) return;
             }
 
-            const newSoldier = new Soldier(Date.now(), team, x, y, isBtr);
-            this.map.addSoldier(newSoldier);
+            if (isBtr) {
+                this.map.addSoldier(new Vehicle(Date.now(), team, x, y));
+            } else {
+                this.map.addSoldier(new Soldier(Date.now(), team, x, y));
+            }
         } else {
-            // ИСПРАВЛЕНИЕ: При установке тайла мы не проверяем на солдат!
-            // Тайл можно поставить даже под юнитом (он отрисуется под ним).
+            // Установка тайла (можно даже под юнитом)
             this.map.setType(x, y, this.currentTool);
         }
         this._updateHud();
@@ -123,7 +127,7 @@ class Editor {
         } else {
             this.coordsEl.textContent = `(${x}, ${y})`;
             if (soldier) {
-                this.typeEl.textContent = soldier.isBtr ? `БТР (${TEAMS[soldier.team].name})` : `Солдат (${TEAMS[soldier.team].name})`;
+                this.typeEl.textContent = soldier.isVehicle ? `БТР (${TEAMS[soldier.team].name})` : `Солдат (${TEAMS[soldier.team].name})`;
             } else {
                 this.typeEl.textContent = TILE_TYPES[tile.type].label;
             }
@@ -155,15 +159,18 @@ class Editor {
 
         this.map.soldiers.forEach(s => {
             let spriteKey = TEAMS[s.team].sprite;
-            if (s.isBtr) spriteKey = s.team === 'LAZAR' ? 'BTR_LAZAR' : 'BTR_CERBER';
+            // Проверяем isVehicle для выбора текстуры БТР
+            if (s.isVehicle) {
+                spriteKey = s.team === 'LAZAR' ? 'BTR_LAZAR' : 'BTR_CERBER';
+            }
 
             const img = Assets.getImage(spriteKey);
             if (img) {
-                const w = s.isBtr ? ts * 2 : ts;
+                const w = s.isVehicle ? ts * 2 : ts;
                 ctx.drawImage(img, s.x * ts, s.y * ts, w, ts);
             } else {
-                ctx.fillStyle = s.isBtr ? '#888' : (s.team === 'LAZAR' ? '#4af' : '#f44');
-                if (s.isBtr) {
+                ctx.fillStyle = s.isVehicle ? '#888' : (s.team === 'LAZAR' ? '#4af' : '#f44');
+                if (s.isVehicle) {
                     ctx.fillRect(s.x * ts, s.y * ts, ts * 2, ts);
                 } else {
                     ctx.beginPath(); ctx.arc(s.x * ts + ts/2, s.y * ts + ts/2, ts/3, 0, Math.PI*2); ctx.fill();
