@@ -14,6 +14,24 @@
     <div class="menu-buttons">
         <button id="btn-new-game" class="menu-btn">Новая игра</button>
         <button id="btn-editor" class="menu-btn">Редактор</button>
+        <button id="btn-settings" class="menu-btn">Настройки</button>
+    </div>
+</div>
+
+<!-- ================= ЭКРАН НАСТРОЕК ================= -->
+<div id="screen-settings" class="screen">
+    <h2>Настройки</h2>
+    <div style="width: 300px; display: flex; flex-direction: column; gap: 15px; margin-top: 20px;">
+        <label style="color:#9f9; font-size:14px;">
+            Музыка: <span id="vol-music-val">50%</span>
+            <input type="range" id="vol-music" min="0" max="1" step="0.1" value="0.5" style="width:100%;">
+        </label>
+        <label style="color:#9f9; font-size:14px;">
+            Звуки: <span id="vol-sfx-val">80%</span>
+            <input type="range" id="vol-sfx" min="0" max="1" step="0.1" value="0.8" style="width:100%;">
+        </label>
+        <button id="btn-skip-track" class="menu-btn">Следующий трек</button>
+        <button id="btn-close-settings" class="menu-btn secondary">Закрыть</button>
     </div>
 </div>
 
@@ -63,22 +81,17 @@
     <h2>Экипировка команды</h2>
 
     <div id="distribute-body">
-        <!-- Сюда будут генерироваться карточки солдат -->
+        <!-- Карточки солдат -->
     </div>
 
-    <!-- Панель настройки выбранного солдата -->
     <div id="distribute-controls">
         <h3 id="distribute-controls-title">Настройка солдата</h3>
 
         <div style="margin-bottom: 5px; color: #9f9;">Класс:</div>
-        <div class="select-row" id="class-select-row">
-            <!-- Кнопки классов -->
-        </div>
+        <div class="select-row" id="class-select-row"></div>
 
         <div style="margin: 10px 0 5px 0; color: #9f9;">Оружие:</div>
-        <div class="select-row" id="weapon-select-row">
-            <!-- Кнопки оружия -->
-        </div>
+        <div class="select-row" id="weapon-select-row"></div>
     </div>
 
     <div class="menu-buttons" style="margin-top: 20px; align-items: center;">
@@ -91,7 +104,6 @@
 <div id="screen-game" class="screen">
     <div style="display: flex; gap: 16px;">
 
-        <!-- Сайдбар игры -->
         <div id="game-sidebar">
             <h3>Информация</h3>
             <div id="soldier-info">
@@ -104,7 +116,6 @@
                 <button class="action-btn" data-action="SHOOT">Атака</button>
                 <button class="action-btn" data-action="HEAL" id="btn-action-heal" style="display:none">Лечить</button>
                 <button class="action-btn" data-action="BINOCULAR" id="btn-action-binoc" style="display:none">Бинокль</button>
-                <!-- КНОПКИ ДЛЯ БТР -->
                 <button class="action-btn" data-action="ENTER" id="btn-action-enter" style="display:none">Посадка</button>
                 <button class="action-btn" data-action="EXIT" id="btn-action-exit" style="display:none">Высадка</button>
             </div>
@@ -119,7 +130,6 @@
             </div>
         </div>
 
-        <!-- Игровое поле -->
         <div style="position:relative;">
             <canvas id="game-canvas"></canvas>
         </div>
@@ -128,16 +138,16 @@
 </div>
 
 <!-- Подключение скриптов (порядок важен!) -->
-<script src="js/config.js"></script>
-<script src="js/balance.js"></script>
-<script src="js/assets.js"></script>
-<script src="js/tile.js"></script>
-<script src="js/soldier.js"></script>
-<script src="js/gameMap.js"></script>
-<script src="js/storage.js"></script>
-<script src="js/editor.js"></script>
-<script src="js/game.js"></script>
-<script src="js/ui.js"></script>
+<script src="js/core/config.js"></script>
+<script src="js/core/assets.js"></script>
+<script src="js/core/storage.js"></script>
+<script src="js/map/tile.js"></script>
+<script src="js/map/gameMap.js"></script>
+<script src="js/entities/soldier.js"></script>
+<script src="js/entities/vehicle.js"></script>
+<script src="js/scenes/editor.js"></script>
+<script src="js/scenes/game.js"></script>
+<script src="js/ui/ui.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

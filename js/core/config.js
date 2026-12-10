@@ -8,6 +8,9 @@ const CONFIG = {
     MOVE_POINTS: 3,
     SHOTS_PER_TURN: 1,
     BINOCULAR_USES: 3,
+    MIN_ZOOM: 0.5,
+    MAX_ZOOM: 2.0,
+    ZOOM_STEP: 0.2
 };
 
 const TILE_TYPES = {
