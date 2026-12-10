@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MILSIM — Прототип</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ================= ЭКРАН МЕНЮ ================= -->
+<div id="screen-menu" class="screen active">
+    <h1>MILSIM</h1>
+    <div class="menu-buttons">
+        <button id="btn-new-game" class="menu-btn">Новая игра</button>
+        <button id="btn-editor" class="menu-btn">Редактор</button>
+    </div>
+</div>
+
+<!-- ================= ЭКРАН ВЫБОРА КАРТЫ ================= -->
+<div id="screen-maps" class="screen">
+    <h2>Выбор карты</h2>
+    <div id="map-list" class="map-list"></div>
+    <div class="menu-buttons">
+        <button id="btn-create-map" class="menu-btn">Создать новую</button>
+        <button id="btn-back-to-menu" class="menu-btn secondary">Назад</button>
+    </div>
+</div>
+
+<!-- ================= ЭКРАН РЕДАКТОРА ================= -->
+<div id="screen-editor" class="screen">
+    <div id="editor-layout">
+        <div id="editor-sidebar">
+            <h3>Инструменты</h3>
+            <div id="tool-list"></div>
+            <hr>
+            <button id="btn-save-map" class="menu-btn">Сохранить</button>
+            <button id="btn-exit-editor" class="menu-btn secondary">В меню</button>
+        </div>
+        <div id="editor-canvas-wrap">
+            <canvas id="editor-canvas"></canvas>
+            <div id="hud">
+                <span id="coords">—</span>
+                <span id="tile-type">—</span>
+                <span id="map-name">—</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ================= ЭКРАН ВЫБОРА КОМАНДЫ ================= -->
+<div id="screen-team-select" class="screen">
+    <h2>Выберите команду</h2>
+    <div class="menu-buttons">
+        <button id="btn-team-lazar" class="menu-btn" style="border-color:#4af;color:#4af">Lazar</button>
+        <button id="btn-team-cerber" class="menu-btn" style="border-color:#f44;color:#f44">Cerber</button>
+        <button id="btn-back-from-team" class="menu-btn secondary">Назад</button>
+    </div>
+</div>
+
+<!-- ================= ЭКРАН РАСПРЕДЕЛЕНИЯ ================= -->
+<div id="screen-distribute" class="screen" style="width: 100%; padding: 20px; overflow-y: auto;">
+    <h2>Экипировка команды</h2>
+
+    <div id="distribute-body">
+        <!-- Сюда будут генерироваться карточки солдат -->
+    </div>
+
+    <!-- Панель настройки выбранного солдата -->
+    <div id="distribute-controls">
+        <h3 id="distribute-controls-title">Настройка солдата</h3>
+
+        <div style="margin-bottom: 5px; color: #9f9;">Класс:</div>
+        <div class="select-row" id="class-select-row">
+            <!-- Кнопки классов -->
+        </div>
+
+        <div style="margin: 10px 0 5px 0; color: #9f9;">Оружие:</div>
+        <div class="select-row" id="weapon-select-row">
+            <!-- Кнопки оружия -->
+        </div>
+    </div>
+
+    <div class="menu-buttons" style="margin-top: 20px; align-items: center;">
+        <button id="btn-finish-distribute" class="menu-btn" style="display:none">В бой!</button>
+        <button id="btn-cancel-distribute" class="menu-btn secondary">Отмена</button>
+    </div>
+</div>
+
+<!-- ================= ЭКРАН ИГРЫ ================= -->
+<div id="screen-game" class="screen">
+    <div style="display: flex; gap: 16px;">
+
+        <!-- Сайдбар игры -->
+        <div id="game-sidebar">
+            <h3>Информация</h3>
+            <div id="soldier-info">
+                <div class="info-empty">Выберите юнита</div>
+            </div>
+
+            <h3>Действия</h3>
+            <div id="action-buttons">
+                <button class="action-btn" data-action="MOVE">Движение</button>
+                <button class="action-btn" data-action="SHOOT">Атака</button>
+                <button class="action-btn" data-action="HEAL" id="btn-action-heal" style="display:none">Лечить</button>
+                <button class="action-btn" data-action="BINOCULAR" id="btn-action-binoc" style="display:none">Бинокль</button>
+                <!-- КНОПКИ ДЛЯ БТР -->
+                <button class="action-btn" data-action="ENTER" id="btn-action-enter" style="display:none">Посадка</button>
+                <button class="action-btn" data-action="EXIT" id="btn-action-exit" style="display:none">Высадка</button>
+            </div>
+
+            <hr style="width:100%; border-color:#333; margin: 5px 0;">
+
+            <button id="btn-end-turn" class="menu-btn">Передать ход</button>
+            <button id="btn-quit-game" class="menu-btn secondary">Сдаться</button>
+
+            <div id="turn-info" style="font-size: 12px; color: #888; text-align: center; margin-top: 10px; min-height: 30px;">
+                Ход 1 • Ваш ход
+            </div>
+        </div>
+
+        <!-- Игровое поле -->
+        <div style="position:relative;">
+            <canvas id="game-canvas"></canvas>
+        </div>
+
+    </div>
+</div>
+
+<!-- Подключение скриптов (порядок важен!) -->
+<script src="js/config.js"></script>
+<script src="js/balance.js"></script>
+<script src="js/assets.js"></script>
+<script src="js/tile.js"></script>
+<script src="js/soldier.js"></script>
+<script src="js/gameMap.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/editor.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

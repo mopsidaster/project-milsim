@@ -1,0 +1,439 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background: #1a1a1a;
+    font-family: 'Consolas', 'Courier New', monospace;
+    color: #ddd;
+    min-height: 100vh;
+    overflow: hidden;
+}
+
+/* ---------- Экраны ---------- */
+.screen {
+    display: none;
+    position: absolute;
+    inset: 0;
+    justify-content: center;
+    align-items: center;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.screen.active {
+    display: flex;
+}
+
+h1 {
+    font-size: 56px;
+    letter-spacing: 12px;
+    color: #9f9;
+    text-shadow: 0 0 20px rgba(150, 255, 150, 0.3);
+}
+
+h2 {
+    font-size: 24px;
+    letter-spacing: 4px;
+    color: #9f9;
+}
+
+h3 {
+    font-size: 14px;
+    letter-spacing: 2px;
+    color: #9f9;
+    margin-bottom: 10px;
+}
+
+/* ---------- Кнопки ---------- */
+.menu-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 220px;
+}
+
+.menu-btn {
+    padding: 12px 20px;
+    background: #2a2a2a;
+    color: #ddd;
+    border: 2px solid #444;
+    border-radius: 4px;
+    font-family: inherit;
+    font-size: 16px;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.menu-btn:hover {
+    background: #3a3a3a;
+    border-color: #9f9;
+    color: #9f9;
+}
+
+.menu-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.menu-btn.secondary:hover {
+    border-color: #999;
+    color: #ccc;
+}
+
+/* ---------- Список карт ---------- */
+.map-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 50vh;
+    overflow-y: auto;
+    min-width: 320px;
+    padding: 8px;
+    background: #111;
+    border: 2px solid #333;
+    border-radius: 4px;
+}
+
+.map-list:empty::after {
+    content: 'Сохранённых карт нет';
+    color: #666;
+    font-style: italic;
+    padding: 20px;
+    text-align: center;
+}
+
+.map-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 14px;
+    background: #222;
+    border: 1px solid #333;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.map-item:hover {
+    background: #2c2c2c;
+    border-color: #9f9;
+}
+
+.map-item .map-name {
+    font-size: 15px;
+}
+
+.map-item .map-actions {
+    display: flex;
+    gap: 6px;
+}
+
+.map-item .map-actions button {
+    padding: 4px 10px;
+    font-size: 12px;
+    background: #333;
+    color: #ddd;
+    border: 1px solid #444;
+    border-radius: 3px;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+.map-item .map-actions button:hover {
+    border-color: #f88;
+    color: #f88;
+}
+
+/* ---------- Редактор ---------- */
+#screen-editor {
+    padding: 20px;
+}
+
+#editor-layout {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+}
+
+#editor-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 180px;
+    padding: 12px;
+    background: #111;
+    border: 2px solid #333;
+    border-radius: 4px;
+}
+
+#editor-sidebar hr {
+    border: none;
+    border-top: 1px solid #333;
+    margin: 8px 0;
+}
+
+#tool-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.tool-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    background: #222;
+    color: #ddd;
+    border: 2px solid #333;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 13px;
+    transition: all 0.15s;
+}
+
+.tool-btn:hover {
+    border-color: #666;
+}
+
+.tool-btn.active {
+    border-color: #9f9;
+    color: #9f9;
+    background: #1c2a1c;
+}
+
+.tool-btn .swatch {
+    width: 18px;
+    height: 18px;
+    border-radius: 3px;
+    border: 1px solid #444;
+    flex-shrink: 0;
+}
+
+#editor-canvas-wrap {
+    position: relative;
+}
+
+#game-canvas {
+    display: block;
+    background: #000;
+    border: 2px solid #333;
+    cursor: crosshair;
+}
+
+/* ---------- HUD ---------- */
+#hud {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    display: flex;
+    gap: 16px;
+    background: rgba(0, 0, 0, 0.6);
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-size: 13px;
+    pointer-events: none;
+    user-select: none;
+}
+
+#hud span {
+    color: #9f9;
+}
+
+/* ---------- Игровой сайдбар ---------- */
+#game-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 220px;
+    padding: 12px;
+    background: #111;
+    border: 2px solid #333;
+    border-radius: 4px;
+}
+
+#soldier-info {
+    background: #1a1a1a;
+    padding: 10px;
+    border-radius: 4px;
+    font-size: 13px;
+    min-height: 160px;
+    border: 1px solid #333;
+    line-height: 1.6;
+}
+
+#soldier-info .info-empty {
+    color: #666;
+    font-style: italic;
+    text-align: center;
+    padding-top: 60px;
+}
+
+#soldier-info .info-line {
+    display: flex;
+    justify-content: space-between;
+}
+
+#soldier-info .info-line .label {
+    color: #888;
+}
+
+#soldier-info .info-line .value {
+    color: #9f9;
+}
+
+#soldier-info .info-title {
+    color: #fff;
+    font-weight: bold;
+    margin-bottom: 6px;
+    text-align: center;
+    letter-spacing: 2px;
+}
+
+#action-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.action-btn {
+    padding: 8px 12px;
+    background: #222;
+    color: #ddd;
+    border: 2px solid #333;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 14px;
+    transition: all 0.15s;
+}
+
+.action-btn:hover:not(:disabled) {
+    border-color: #9f9;
+    color: #9f9;
+}
+
+.action-btn.active {
+    border-color: #ff9;
+    color: #ff9;
+    background: #2a2a1a;
+}
+
+.action-btn:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+}
+
+#turn-info {
+    font-size: 12px;
+    color: #888;
+    text-align: center;
+    margin-top: 4px;
+}
+
+/* --- Экран распределения --- */
+#distribute-body {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    justify-content: center;
+    padding: 10px;
+}
+
+.soldier-card {
+    width: 140px;
+    background: #1a1a1a;
+    border: 2px solid #333;
+    border-radius: 6px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.soldier-card:hover {
+    border-color: #9f9;
+    background: #222;
+}
+
+.soldier-card.active {
+    border-color: #9f9;
+    background: #1c2a1c;
+    box-shadow: 0 0 10px rgba(153, 255, 153, 0.2);
+}
+
+.soldier-card img {
+    width: 48px;
+    height: 48px;
+    object-fit: contain;
+    margin-bottom: 8px;
+    image-rendering: pixelated;
+}
+
+.soldier-card .soldier-name {
+    font-size: 12px;
+    color: #aaa;
+    text-align: center;
+    margin-bottom: 4px;
+}
+
+.soldier-card .soldier-status {
+    font-size: 11px;
+    color: #666;
+    text-align: center;
+}
+
+.soldier-card .soldier-status.ready {
+    color: #9f9;
+}
+
+.soldier-card .soldier-status.rpg-used {
+    color: #f88;
+}
+
+/* Панель настройки выбранного солдата */
+#distribute-controls {
+    display: none; /* Скрыто, пока не выбран солдат */
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    margin-top: 20px;
+    padding: 15px;
+    background: #111;
+    border: 2px solid #444;
+    border-radius: 6px;
+    text-align: center;
+}
+
+#distribute-controls.visible {
+    display: flex;
+}
+
+#distribute-controls h3 {
+    color: #9f9;
+    margin-bottom: 5px;
+}
+
+#distribute-controls .select-row {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+#distribute-controls .weapon-btn.disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+    pointer-events: none;
+    border-color: #333;
+}
+
+#btn-finish-distribute {
+    margin-top: 20px;
+}
