@@ -6,10 +6,19 @@ const Assets = {
     musicVolume: parseFloat(localStorage.getItem('milsim_musicVol')) || 0.5,
     sfxVolume: parseFloat(localStorage.getItem('milsim_sfxVol')) || 0.8,
 
-    currentMenuMusic: null,
-    currentAmbientMusic: null,
+    // Единый аудио-элемент для музыки (чтобы не было конфликтов загрузки)
+    bgMusic: null,
+    isMusicPlaying: false,
+    currentMusicKey: null,
+
+    // Сторожевой таймер
+    watchdog: null,
 
     async load(list) {
+        // Инициализация фонового плеера
+        this.bgMusic = new Audio();
+        this.bgMusic.loop = true;
+
         const promises = Object.entries(list).map(([key, src]) => {
             return new Promise((resolve, reject) => {
                 if (src.endsWith('.png') || src.endsWith('.jpg')) {
@@ -34,21 +43,9 @@ const Assets = {
             if (res.ok) {
                 const trackFiles = await res.json();
                 this.musicTracks = trackFiles;
-
-                const musicPromises = trackFiles.map((file, index) => {
-                    return new Promise((resolve) => {
-                        const audio = new Audio();
-                        const key = `MUSIC_${index}`;
-                        audio.addEventListener('canplaythrough', () => { this.sounds[key] = audio; resolve(); }, { once: true });
-                        audio.addEventListener('error', () => { resolve(); }, { once: true });
-                        audio.src = `assets/music/${file}`;
-                        audio.load();
-                    });
-                });
-                await Promise.all(musicPromises);
             }
         } catch (e) {
-            console.warn('Не удалось загрузить музыку:', e);
+            console.warn('Не удалось загрузить список музыки:', e);
         }
     },
 
@@ -60,64 +57,63 @@ const Assets = {
         const snd = original.cloneNode();
         snd.volume = Math.min(1, this.sfxVolume * volumeMultiplier);
         snd.loop = loop;
-        snd.play().catch(e => console.warn('Ошибка воспроизведения:', e));
+        snd.play().catch(() => {});
         return snd;
     },
 
-    playMusic(key, loop = true) {
-        const original = this.sounds[key];
-        if (!original) return null;
+    // --- Управление музыкой ---
+    playMusic(index, loop = true) {
+        if (!this.musicTracks || this.musicTracks.length === 0) return;
+        if (index >= this.musicTracks.length) index = 0;
 
+        // Останавливаем предыдущую
         this.stopMusic();
 
-        const snd = original.cloneNode();
-        snd.volume = this.musicVolume;
-        snd.loop = loop;
+        const file = this.musicTracks[index];
+        this.bgMusic.src = `assets/music/${file}`;
+        this.bgMusic.volume = this.musicVolume;
+        this.bgMusic.loop = loop;
 
-        // Защита от остановки браузером (когда вкладка теряет фокус)
-        snd.addEventListener('pause', () => {
-            // Если трек поставился на паузу не нами (мы не останавливали), а вкладка активна
-            if (document.visibilityState === 'visible' && !snd.manuallyStopped) {
-                setTimeout(() => snd.play().catch(() => {}), 100);
-            }
+        this.currentMusicKey = index;
+        this.isMusicPlaying = true;
+
+        this.bgMusic.play().catch(e => {
+            console.warn('Музыка ждет клика пользователя:', e.message);
         });
 
-        snd.play().catch(e => console.warn('Ошибка воспроизведения музыки:', e));
-        return snd;
+        // Запускаем сторожевой таймер, если еще не запущен
+        if (!this.watchdog) {
+            this.watchdog = setInterval(() => this._watchdogCheck(), 1000);
+        }
     },
 
     playRandomMenuMusic() {
         if (this.musicTracks.length === 0) return null;
         const randomIndex = Math.floor(Math.random() * this.musicTracks.length);
-        const key = `MUSIC_${randomIndex}`;
-        return this.playMusic(key, true);
+        this.playMusic(randomIndex, true);
     },
 
     stopMusic() {
-        if (this.currentMenuMusic) {
-            this.currentMenuMusic.manuallyStopped = true;
-            this.currentMenuMusic.pause();
-            this.currentMenuMusic = null;
-        }
-        if (this.currentAmbientMusic) {
-            this.currentAmbientMusic.manuallyStopped = true;
-            this.currentAmbientMusic.pause();
-            this.currentAmbientMusic = null;
+        this.isMusicPlaying = false;
+        if (this.bgMusic) {
+            this.bgMusic.pause();
         }
     },
 
-    stopSound(sndInstance) {
-        if (sndInstance) {
-            sndInstance.pause();
-            sndInstance.currentTime = 0;
+    // Проверка: если мы хотим играть, но музыка встала на паузу (баг браузера)
+    _watchdogCheck() {
+        if (this.isMusicPlaying && this.bgMusic && this.bgMusic.paused) {
+            // Если вкладка активна, а музыка не играет — запускаем
+            if (document.visibilityState === 'visible') {
+                this.bgMusic.play().catch(() => {});
+            }
         }
     },
 
     setMusicVolume(val) {
         this.musicVolume = val;
         localStorage.setItem('milsim_musicVol', val);
-        if (this.currentMenuMusic) this.currentMenuMusic.volume = val;
-        if (this.currentAmbientMusic) this.currentAmbientMusic.volume = val;
+        if (this.bgMusic) this.bgMusic.volume = val;
     },
 
     setSfxVolume(val) {

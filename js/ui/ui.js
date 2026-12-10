@@ -61,14 +61,14 @@ const UI = {
         document.getElementById('btn-settings').addEventListener('click', () => this.showScreen('settings'));
 
         document.getElementById('btn-skip-track').addEventListener('click', () => {
-            if (Assets.currentMenuMusic) Assets.stopMusic();
-            Assets.currentMenuMusic = Assets.playRandomMenuMusic();
+            const nextIndex = (Assets.currentMusicKey + 1) % Assets.musicTracks.length;
+            Assets.playMusic(nextIndex, true);
         });
 
-        document.getElementById('btn-close-settings').addEventListener('click', () => {
+        document.getElementById('btn-back-to-menu').addEventListener('click', () => {
             this.showScreen('menu');
-            if (!Assets.currentMenuMusic && Assets.musicTracks.length > 0) {
-                Assets.currentMenuMusic = Assets.playRandomMenuMusic();
+            if (!Assets.isMusicPlaying && Assets.musicTracks.length > 0) {
+                Assets.playRandomMenuMusic();
             }
         });
 
@@ -121,6 +121,12 @@ const UI = {
 
         // --- Игра ---
         document.getElementById('btn-end-turn').addEventListener('click', () => { if (window.currentGameInstance) window.currentGameInstance.endPlayerTurn(); });
+
+        document.getElementById('btn-reset-camera').addEventListener('click', () => {
+            if (window.currentGameInstance) {
+                window.currentGameInstance.resetCamera();
+            }
+        });
 
         document.getElementById('btn-quit-game').addEventListener('click', () => {
             if (confirm('Сдаться и выйти в меню?')) {

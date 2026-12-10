@@ -3,7 +3,7 @@ class GameMap {
         this.width = width;
         this.height = height;
         this.tiles = [];
-        this.soldiers = [];
+        this.soldiers = []; // Здесь храним и пехоту (Soldier), и технику (Vehicle)
 
         for (let x = 0; x < width; x++) {
             this.tiles[x] = [];
@@ -23,11 +23,11 @@ class GameMap {
         if (tile) tile.type = type;
     }
 
-    addSoldier(soldier) {
-        this.soldiers.push(soldier);
+    addSoldier(entity) {
+        this.soldiers.push(entity);
     }
 
-    // Учитываем ширину юнита (БТР занимает 2 клетки)
+    // Учитываем ширину (для БТР, который занимает 2 клетки)
     getSoldierAt(x, y) {
         return this.soldiers.find(s => {
             if (s.isDead) return false;
@@ -38,18 +38,25 @@ class GameMap {
 
     toJSON() {
         return {
-            width: this.width, height: this.height,
+            width: this.width,
+            height: this.height,
             tiles: this.tiles.map(col => col.map(t => t.type)),
             soldiers: this.soldiers.map(s => ({
-                id: s.id, team: s.team, x: s.x, y: s.y,
-                classType: s.classType, weaponType: s.weaponType,
-                isBtr: s.isBtr
+                id: s.id,
+                team: s.team,
+                x: s.x,
+                y: s.y,
+                classType: s.classType,
+                weaponType: s.weaponType,
+                isVehicle: s.isVehicle || false // Сохраняем тип юнита
             }))
         };
     }
 
     static fromJSON(data) {
         const map = new GameMap(data.width, data.height);
+
+        // 1. Восстанавливаем тайлы
         for (let x = 0; x < data.width; x++) {
             for (let y = 0; y < data.height; y++) {
                 if (data.tiles && data.tiles[x] && data.tiles[x][y]) {
@@ -57,16 +64,26 @@ class GameMap {
                 }
             }
         }
+
+        // 2. Восстанавливаем юнитов
         if (data.soldiers) {
             data.soldiers.forEach(sData => {
-                const s = new Soldier(sData.id, sData.team, sData.x, sData.y, sData.isBtr);
-                if (!s.isBtr) {
-                    s.applyClass(sData.classType);
-                    s.applyWeapon(sData.weaponType);
+                // Проверка на старый формат (когда не было isVehicle, но был isBtr)
+                const isVehicle = sData.isVehicle || sData.isBtr || false;
+
+                if (isVehicle) {
+                    const v = new Vehicle(sData.id, sData.team, sData.x, sData.y);
+                    map.addSoldier(v);
+                } else {
+                    const s = new Soldier(sData.id, sData.team, sData.x, sData.y);
+                    // Применяем класс и оружие, если они есть
+                    if (sData.classType) s.applyClass(sData.classType);
+                    if (sData.weaponType) s.applyWeapon(sData.weaponType);
+                    map.addSoldier(s);
                 }
-                map.addSoldier(s);
             });
         }
+
         return map;
     }
 }

@@ -5,12 +5,17 @@ class Game {
         this.canvas.width = SCREEN_WIDTH;
         this.canvas.height = SCREEN_HEIGHT;
 
+        // --- ЗУМ И КАМЕРА ---
         this.zoom = 1.0;
         this.cameraX = 0;
         this.cameraY = 0;
         this.isDragging = false;
         this.lastMouseX = 0;
         this.lastMouseY = 0;
+
+        // Клавиши WASD
+        this.keys = { w: false, a: false, s: false, d: false,
+                      up: false, left: false, down: false, right: false };
 
         this.map = mapData;
         this.playerTeam = playerTeam;
@@ -24,7 +29,6 @@ class Game {
         this.hover = { x: -1, y: -1 };
         this.tempVisibleTiles = new Map();
 
-        // Музыка меню останавливается, запускается эмбиент
         this.currentAmbient = Assets.playRandomMenuMusic();
 
         this.onStateChange = () => {};
@@ -32,19 +36,84 @@ class Game {
         this.onMessage = () => {};
 
         this._bindInput();
+        this._bindKeyboard();
         this._updateVisibility();
-        this.render();
+
+        // Запускаем цикл анимации (для плавного движения камеры)
+        this.lastTime = performance.now();
+        this._animationFrame = requestAnimationFrame((t) => this._update(t));
     }
 
     destroy() {
         if (this.currentAmbient) this.currentAmbient.pause();
         window.currentGameInstance = null;
+        cancelAnimationFrame(this._animationFrame);
+        window.removeEventListener('keydown', this._onKeyDown);
+        window.removeEventListener('keyup', this._onKeyUp);
     }
 
+    // --- Клавиатура ---
+    _bindKeyboard() {
+        this._onKeyDown = (e) => {
+            if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') this.keys.w = true;
+            if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') this.keys.s = true;
+            if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') this.keys.a = true;
+            if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') this.keys.d = true;
+        };
+        this._onKeyUp = (e) => {
+            if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') this.keys.w = false;
+            if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') this.keys.s = false;
+            if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') this.keys.a = false;
+            if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') this.keys.d = false;
+        };
+        window.addEventListener('keydown', this._onKeyDown);
+        window.addEventListener('keyup', this._onKeyUp);
+    }
+
+    // --- Цикл обновления (для плавной камеры) ---
+    _update(time) {
+        if (!this._lastUpdateTime) this._lastUpdateTime = time;
+        const dt = (time - this._lastUpdateTime) / 1000; // в секундах
+        this._lastUpdateTime = time;
+
+        // Скорость камеры (пикселей в секунду)
+        const speed = 300;
+        let dx = 0, dy = 0;
+
+        if (this.keys.w) dy -= speed * dt;
+        if (this.keys.s) dy += speed * dt;
+        if (this.keys.a) dx -= speed * dt;
+        if (this.keys.d) dx += speed * dt;
+
+        if (dx !== 0 || dy !== 0) {
+            // Двигаем камеру с учетом зума
+            this.cameraX += dx / this.zoom;
+            this.cameraY += dy / this.zoom;
+            this._clampCamera();
+            this.render();
+        }
+
+        this._animationFrame = requestAnimationFrame((t) => this._update(t));
+    }
+
+    // --- Остальные методы ---
     setActionMode(mode) {
         if (!this.selectedSoldier || this.phase !== 'PLAYER') return;
         this.actionMode = mode;
         this.onStateChange();
+        this.render();
+    }
+
+    resetCamera() {
+        // Возвращаем исходный зум и позицию
+        this.zoom = 1.0;
+        this.cameraX = 0;
+        this.cameraY = 0;
+
+        // Ограничиваем камеру (на случай, если карта маленькая)
+        this._clampCamera();
+
+        // Перерисовываем сцену
         this.render();
     }
 
@@ -236,7 +305,8 @@ class Game {
         });
 
         this.canvas.addEventListener('mousedown', (e) => {
-            if (e.button === 1) {
+            // Зажатие средней кнопки или Shift + ЛКМ для перемещения
+            if (e.button === 1 || (e.button === 0 && e.shiftKey)) {
                 this.isDragging = true;
                 this.lastMouseX = e.clientX;
                 this.lastMouseY = e.clientY;
@@ -253,13 +323,26 @@ class Game {
 
         window.addEventListener('mouseup', () => { this.isDragging = false; });
 
+        // Зум к центру экрана
         this.canvas.addEventListener('wheel', (e) => {
             e.preventDefault();
-            if (e.deltaY < 0) {
-                this.zoom = Math.min(CONFIG.MAX_ZOOM, this.zoom + CONFIG.ZOOM_STEP);
-            } else {
-                this.zoom = Math.max(CONFIG.MIN_ZOOM, this.zoom - CONFIG.ZOOM_STEP);
-            }
+
+            const zoomDirection = e.deltaY < 0 ? 1 : -1;
+            const zoomFactor = 1 + (CONFIG.ZOOM_STEP * zoomDirection);
+            const newZoom = Math.max(CONFIG.MIN_ZOOM, Math.min(CONFIG.MAX_ZOOM, this.zoom * zoomFactor));
+
+            if (newZoom === this.zoom) return;
+
+            const centerScreenX = this.canvas.width / 2;
+            const centerScreenY = this.canvas.height / 2;
+            const worldCenterX = (centerScreenX / this.zoom) + this.cameraX;
+            const worldCenterY = (centerScreenY / this.zoom) + this.cameraY;
+
+            this.zoom = newZoom;
+
+            this.cameraX = worldCenterX - (centerScreenX / this.zoom);
+            this.cameraY = worldCenterY - (centerScreenY / this.zoom);
+
             this._clampCamera();
             this.render();
         }, { passive: false });
@@ -277,7 +360,6 @@ class Game {
         const tile = this.map.getTile(x, y);
 
         if (this.selectedSoldier) {
-            // ПОСАДКА
             if (this.actionMode === 'ENTER') {
                 if (clicked && clicked.isVehicle && clicked.team === this.playerTeam) {
                     this._enterVehicle(this.selectedSoldier, clicked);
@@ -287,7 +369,6 @@ class Game {
                 return;
             }
 
-            // ВЫСАДКА
             if (this.actionMode === 'EXIT') {
                 if (this.selectedSoldier.isVehicle && this.selectedSoldier.passengers.length > 0) {
                     const spots = [
@@ -323,7 +404,6 @@ class Game {
                 return;
             }
 
-            // ДВИЖЕНИЕ
             if (this.actionMode === 'MOVE') {
                 if (clicked && clicked.isVehicle && clicked.team === this.playerTeam && !this.selectedSoldier.isVehicle) {
                     this._enterVehicle(this.selectedSoldier, clicked);
@@ -358,7 +438,6 @@ class Game {
                 this._checkMelee(); this._updateVisibility(); this.onStateChange(); this.render(); return;
             }
 
-            // СТРЕЛЬБА
             if (this.actionMode === 'SHOOT') {
                 if (!clicked || clicked.team !== this.enemyTeam) return;
                 if (!this.visibleEnemies.has(clicked.id)) { this.onMessage('Вы не видите эту цель'); return; }
@@ -389,7 +468,6 @@ class Game {
                 }
             }
 
-            // ЛЕЧЕНИЕ
             if (this.actionMode === 'HEAL') {
                 if (!clicked || clicked.team !== this.playerTeam) return;
                 const medic = this.selectedSoldier;
@@ -399,7 +477,6 @@ class Game {
                 this.actionMode = 'MOVE'; this.onMessage('Вылечен'); this.onStateChange(); this.render(); return;
             }
 
-            // БИНОКЛЬ
             if (this.actionMode === 'BINOCULAR') {
                 const scout = this.selectedSoldier;
                 if (scout.classType !== 'SCOUT' || scout.binocularUses <= 0) return;
@@ -412,7 +489,6 @@ class Game {
             }
         }
 
-        // ВЫБОР ЮНИТА
         if (clicked && clicked.team === this.playerTeam) {
             if (this.selectedSoldier === clicked) return;
             this.selectedSoldier = clicked;
