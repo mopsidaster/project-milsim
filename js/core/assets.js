@@ -7,14 +7,16 @@ const Assets = {
     sfxVolume: parseFloat(localStorage.getItem('milsim_sfxVol')) || 0.8,
     uiVolume: parseFloat(localStorage.getItem('milsim_uiVol')) || 0.8,
 
-    currentMenuMusic: null,
-    currentAmbientMusic: null,
+    bgMusic: null,
+    isMusicPlaying: false,
+    currentMusicKey: null,
+    watchdog: null,
 
     async load(list) {
-        // Инициализация фонового плеера
         this.bgMusic = new Audio();
         this.bgMusic.loop = true;
 
+        // 1. Загрузка статических ресурсов (картинки, звуки)
         const promises = Object.entries(list).map(([key, src]) => {
             return new Promise((resolve, reject) => {
                 if (src.endsWith('.png') || src.endsWith('.jpg')) {
@@ -34,6 +36,7 @@ const Assets = {
 
         await Promise.all(promises);
 
+        // 2. Загрузка музыки через манифест
         try {
             const res = await fetch('assets/music/manifest.json');
             if (res.ok) {
@@ -41,7 +44,7 @@ const Assets = {
                 this.musicTracks = trackFiles;
             }
         } catch (e) {
-            console.warn('Не удалось загрузить список музыки:', e);
+            console.warn('Не удалось загрузить список музыки (manifest.json):', e);
         }
     },
 

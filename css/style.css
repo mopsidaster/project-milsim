@@ -23,8 +23,6 @@ body {
     gap: 24px;
     width: 100%;
     height: 100%;
-
-    /* Начальное состояние: скрыт и немного смещен */
     opacity: 0;
     transform: scale(0.98) translateY(10px);
     pointer-events: none;
@@ -36,10 +34,27 @@ body {
     opacity: 1;
     transform: scale(1) translateY(0);
     pointer-events: auto;
-    z-index: 10; /* Активный экран поверх остальных */
+    z-index: 10;
 }
 
-/* Убираем лишние флексы для редактора и игры, чтобы они не центрировались */
+/* Фон меню */
+#screen-menu {
+    background-color: #1a1a1a;
+}
+
+.menu-content {
+    background: rgba(0, 0, 0, 0.7);
+    padding: 40px 60px;
+    border-radius: 8px;
+    border: 2px solid #444;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+    backdrop-filter: blur(4px);
+}
+
+/* Убираем лишние флексы для редактора и игры */
 #screen-editor.active, #screen-game.active {
     justify-content: flex-start;
     padding-top: 20px;
@@ -61,6 +76,34 @@ h3 { font-size: 14px; letter-spacing: 2px; color: #9f9; margin-bottom: 10px; }
 .menu-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 .menu-btn.secondary:hover { border-color: #999; color: #ccc; }
 
+/* ---------- Настройка карты (select-row) ---------- */
+.select-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+}
+
+.select-row .menu-btn {
+    min-width: auto;
+    padding: 8px 16px;
+    font-size: 14px;
+}
+
+.select-row .menu-btn.active {
+    border-color: #9f9;
+    color: #9f9;
+    background: #1c2a1c;
+}
+
+.select-row .menu-btn.disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+    border-color: #333;
+    color: #555;
+    pointer-events: none;
+}
+
 /* ---------- Список карт ---------- */
 .map-list { display: flex; flex-direction: column; gap: 8px; max-height: 50vh; overflow-y: auto; min-width: 320px; padding: 8px; background: #111; border: 2px solid #333; border-radius: 4px; }
 .map-list:empty::after { content: 'Сохранённых карт нет'; color: #666; font-style: italic; padding: 20px; text-align: center; }
@@ -71,7 +114,7 @@ h3 { font-size: 14px; letter-spacing: 2px; color: #9f9; margin-bottom: 10px; }
 
 /* ---------- Редактор ---------- */
 #editor-layout { display: flex; gap: 16px; align-items: flex-start; }
-#editor-sidebar { display: flex; flex-direction: column; gap: 8px; min-width: 180px; padding: 12px; background: #111; border: 2px solid #333; border-radius: 4px; }
+#editor-sidebar { display: flex; flex-direction: column; gap: 8px; min-width: 180px; padding: 12px; background: #111; border: 2px solid #333; border-radius: 4px; max-height: 80vh; overflow-y: auto; }
 #editor-sidebar hr { border: none; border-top: 1px solid #333; margin: 8px 0; }
 #tool-list { display: flex; flex-direction: column; gap: 6px; }
 .tool-btn { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: #222; color: #ddd; border: 2px solid #333; border-radius: 4px; cursor: pointer; font-family: inherit; font-size: 13px; transition: all 0.15s; }
@@ -79,6 +122,56 @@ h3 { font-size: 14px; letter-spacing: 2px; color: #9f9; margin-bottom: 10px; }
 .tool-btn.active { border-color: #9f9; color: #9f9; background: #1c2a1c; }
 .tool-btn .swatch { width: 18px; height: 18px; border-radius: 3px; border: 1px solid #444; flex-shrink: 0; }
 #editor-canvas-wrap { position: relative; }
+
+/* ---------- Выпадающее меню (Дороги) ---------- */
+.dropdown-container {
+    position: relative;
+    width: 100%;
+}
+
+.dropdown-toggle {
+    width: 100%;
+    justify-content: flex-start;
+    position: relative;
+}
+
+.dropdown-menu {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    width: 100%;
+    background: #1a1a1a;
+    border: 2px solid #444;
+    border-top: none;
+    border-radius: 0 0 4px 4px;
+    z-index: 100;
+    flex-direction: column;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+}
+
+.dropdown-menu.show {
+    display: flex;
+}
+
+.dropdown-item {
+    border: none;
+    border-bottom: 1px solid #333;
+    border-radius: 0;
+    background: transparent;
+    padding: 8px 10px;
+    text-align: left;
+    width: 100%;
+}
+
+.dropdown-item:last-child {
+    border-bottom: none;
+}
+
+.dropdown-item:hover {
+    background: #2a2a2a;
+    color: #9f9;
+}
 
 /* ---------- Игровой холст ---------- */
 #game-canvas, #editor-canvas {
@@ -117,6 +210,8 @@ h3 { font-size: 14px; letter-spacing: 2px; color: #9f9; margin-bottom: 10px; }
     padding: 0;
     line-height: 0;
     font-size: 0;
+    max-height: 80vh;
+    overflow: auto;
 }
 
 /* ---------- Игровой сайдбар ---------- */
@@ -129,10 +224,9 @@ h3 { font-size: 14px; letter-spacing: 2px; color: #9f9; margin-bottom: 10px; }
     border: 2px solid #333;
     border-radius: 4px;
     flex-grow: 1;
-    overflow-y: auto; /* Разрешаем прокрутку, если всё не влезает */
+    overflow-y: auto;
 }
 
-/* Информация о солдате */
 #soldier-info {
     background: #1a1a1a;
     padding: 10px;
@@ -140,18 +234,11 @@ h3 { font-size: 14px; letter-spacing: 2px; color: #9f9; margin-bottom: 10px; }
     font-size: 13px;
     border: 1px solid #333;
     line-height: 1.6;
-    /* Убираем фиксированную высоту min-height: 160px; */
-    min-height: 50px; /* Оставляем минимальную, чтобы пустой блок не был крошечным */
-    flex-shrink: 0;   /* Запрещаем сжимать этот блок */
+    min-height: 50px;
+    flex-shrink: 0;
 }
 
-#soldier-info .info-empty {
-    color: #666;
-    font-style: italic;
-    text-align: center;
-    padding: 40px 0; /* Центрируем текст пустого состояния */
-}
-
+#soldier-info .info-empty { color: #666; font-style: italic; text-align: center; padding: 40px 0; }
 #soldier-info .info-line { display: flex; justify-content: space-between; }
 #soldier-info .info-line .label { color: #888; }
 #soldier-info .info-line .value { color: #9f9; }
