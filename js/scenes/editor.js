@@ -144,6 +144,9 @@ class Editor {
         const ctx = this.ctx;
         const ts = CONFIG.TILE_SIZE;
 
+        ctx.imageSmoothingEnabled = false;
+        ctx.imageSmoothingQuality = 'high';
+
         ctx.fillStyle = '#000';
         ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
 

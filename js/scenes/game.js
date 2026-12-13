@@ -653,6 +653,11 @@ class Game {
     render() {
         const ctx = this.ctx;
         const ts = CONFIG.TILE_SIZE;
+
+        // --- НАСТРОЙКА ЧЁТКОСТИ ---
+        ctx.imageSmoothingEnabled = false; // Отключаем размытие пикселей
+        ctx.imageSmoothingQuality = 'high'; // (опционально) Качество
+
         ctx.fillStyle = '#000';
         ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
         ctx.save();
