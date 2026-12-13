@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MILSIM v0.1.3</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="bg-parallax">
+
+<!-- Иконка профиля в правом верхнем углу -->
+<div id="global-profile-btn" style="display:none; position: absolute; top: 20px; right: 20px; cursor: pointer; z-index: 1000;">
+    <div style="width: 50px; height: 50px; border-radius: 50%; border: 2px solid #9f9; overflow: hidden; background: #333;">
+        <img id="global-avatar" src="assets/def-av.png" style="width: 100%; height: 100%; object-fit: cover;">
+    </div>
+</div>
+
+<!-- ================= ЭКРАН МЕНЮ ================= -->
+<div id="screen-menu" class="screen active">
+    <div class="menu-content">
+        <h1>MILSIM</h1>
+        <div class="menu-buttons">
+            <button id="btn-new-game" class="menu-btn">Новая игра</button>
+            <button id="btn-editor" class="menu-btn">Редактор</button>
+            <button id="btn-community" class="menu-btn">Сообщество</button>
+            <button id="btn-settings" class="menu-btn">Настройки</button>
+        </div>
+    </div>
+</div>
+
+<!-- ================= ЭКРАН НАСТРОЕК ================= -->
+<div id="screen-settings" class="screen">
+    <h2>Настройки</h2>
+    <div style="width: 350px; display: flex; flex-direction: column; gap: 15px; margin-top: 20px;">
+        <label style="color:#9f9; font-size:14px; display:flex; justify-content:space-between;">Музыка <span id="vol-music-val">50%</span></label>
+        <input type="range" id="vol-music" min="0" max="1" step="0.01" value="0.5" style="width:100%;">
+        <label style="color:#9f9; font-size:14px; display:flex; justify-content:space-between;">Звуки оружия <span id="vol-sfx-val">80%</span></label>
+        <input type="range" id="vol-sfx" min="0" max="1" step="0.01" value="0.8" style="width:100%;">
+        <label style="color:#9f9; font-size:14px; display:flex; justify-content:space-between;">Звуки интерфейса <span id="vol-ui-val">80%</span></label>
+        <input type="range" id="vol-ui" min="0" max="1" step="0.01" value="0.8" style="width:100%;">
+        <button id="btn-skip-track" class="menu-btn" style="margin-top:10px;">Следующий трек</button>
+        <button id="btn-close-settings" class="menu-btn secondary">Закрыть</button>
+    </div>
+</div>
+
+<!-- ================= ЭКРАН СООБЩЕСТВА ================= -->
+<div id="screen-community" class="screen">
+    <h2>Сообщество</h2>
+    <div class="community-layout">
+        <div class="community-sidebar">
+            <button class="menu-btn community-tab active" data-tab="chat">Глобальный чат</button>
+            <button class="menu-btn community-tab" data-tab="friends">Друзья</button>
+            <button class="menu-btn community-tab" data-tab="maps">Карты сообщества</button>
+        </div>
+        <div class="community-content">
+            <!-- Чат -->
+            <div id="community-tab-chat" class="community-tab-content active">
+                <div id="chat-messages"></div>
+                <div class="chat-input-area">
+                    <input type="text" id="chat-input" placeholder="Введите сообщение..." maxlength="200">
+                    <button id="chat-send-btn" class="menu-btn" style="padding: 8px 16px;">Отправить</button>
+                </div>
+            </div>
+            <!-- Друзья -->
+            <div id="community-tab-friends" class="community-tab-content">
+                <div class="friend-search">
+                    <input type="text" id="friend-search-input" placeholder="Поиск игроков...">
+                    <button id="friend-search-btn" class="menu-btn" style="padding: 8px 16px;">Найти</button>
+                </div>
+                <div id="friends-list"></div>
+            </div>
+            <!-- Карты -->
+            <div id="community-tab-maps" class="community-tab-content">
+                <div id="community-maps-list"></div>
+            </div>
+        </div>
+    </div>
+    <button id="btn-community-back" class="menu-btn secondary btn-back">← Назад в меню</button>
+</div>
+
+<!-- ================= ЭКРАН ПРОФИЛЯ ================= -->
+<div id="screen-profile" class="screen">
+    <div class="profile-card">
+        <h2 id="profile-title">Мой профиль</h2>
+        <h3 id="profile-nickname" style="color: #9f9; font-size: 20px; margin-bottom: 10px;">Никнейм</h3>
+
+        <div class="profile-avatar-edit">
+            <img id="profile-avatar-preview" src="assets/def-av.png">
+            <input type="file" id="profile-avatar-input" accept="image/*" style="display: none;">
+            <button id="btn-change-avatar" class="menu-btn secondary" style="font-size: 12px; padding: 5px 10px;">Сменить аватар</button>
+        </div>
+        <div class="profile-form">
+            <label>О себе:</label>
+            <textarea id="profile-bio" rows="3" placeholder="Расскажите о себе..." readonly></textarea>
+            <label>Любимая фракция:</label>
+            <select id="profile-faction" disabled>
+                <option value="LAZAR">Lazar</option>
+                <option value="CERBER">Cerber</option>
+            </select>
+            <div id="profile-owner-actions">
+                <button id="btn-save-profile" class="menu-btn">Сохранить</button>
+                <button id="btn-logout" class="menu-btn secondary" style="border-color: #f44; color: #f44;">Выйти из аккаунта</button>
+            </div>
+            <button id="btn-close-profile" class="menu-btn secondary">Закрыть</button>
+        </div>
+    </div>
+</div>
+
+<!-- ================= ЭКРАН МЕНЮ РЕДАКТОРА ================= -->
+<div id="screen-editor-menu" class="screen">
+    <h2>Редактор карт</h2>
+    <div class="menu-buttons">
+        <button id="btn-editor-new" class="menu-btn">Создать новую карту</button>
+        <button id="btn-editor-edit" class="menu-btn">Изменить существующую</button>
+        <button id="btn-editor-back" class="menu-btn secondary">Назад</button>
+    </div>
+</div>
+
+<!-- ================= ЭКРАН НАСТРОЕК КАРТЫ ================= -->
+<div id="screen-map-setup" class="screen">
+    <h2>Параметры карты</h2>
+    <div style="display: flex; flex-direction: column; gap: 20px; width: 500px; margin-top: 20px;">
+        <div><h3>Режим игры</h3><div id="mode-select" class="select-row"></div></div>
+        <div><h3>Размер карты</h3><div id="size-select" class="select-row"></div></div>
+        <div><h3>Размер команды</h3><div id="team-select" class="select-row"></div></div>
+        <div class="menu-buttons" style="margin-top: 20px; align-items: center;">
+            <button id="btn-confirm-map-setup" class="menu-btn">Продолжить</button>
+            <button id="btn-cancel-map-setup" class="menu-btn secondary">Отмена</button>
+        </div>
+    </div>
+</div>
+
+<!-- ================= ЭКРАН ВЫБОРА КАРТЫ ================= -->
+<div id="screen-maps" class="screen">
+    <h2 id="maps-title">Выбор карты</h2>
+    <div id="map-list" class="map-list"></div>
+    <div class="menu-buttons">
+        <button id="btn-create-map" class="menu-btn">Создать новую</button>
+        <button id="btn-back-to-menu" class="menu-btn secondary">Назад</button>
+    </div>
+</div>
+
+<!-- ================= ЭКРАН РЕДАКТОРА ================= -->
+<div id="screen-editor" class="screen">
+    <div id="editor-layout">
+        <div id="editor-sidebar">
+            <h3>Инструменты</h3>
+            <div id="tool-list"></div>
+            <hr>
+            <button id="btn-save-map" class="menu-btn">Сохранить локально</button>
+            <button id="btn-publish-map" class="menu-btn" style="background: #1c2a1c; border-color: #9f9; color: #9f9;">Опубликовать в Сообществе</button>
+            <button id="btn-export-map" class="menu-btn secondary" style="font-size: 14px; padding: 8px;">Экспорт</button>
+            <button id="btn-import-map" class="menu-btn secondary" style="font-size: 14px; padding: 8px;">Импорт</button>
+            <input type="file" id="import-map-file" accept=".json" style="display: none;">
+            <button id="btn-exit-editor" class="menu-btn secondary">В меню</button>
+        </div>
+        <div id="editor-canvas-wrap">
+            <canvas id="editor-canvas"></canvas>
+            <div id="hud"><span id="coords">—</span><span id="tile-type">—</span><span id="map-name">—</span></div>
+        </div>
+    </div>
+</div>
+
+<!-- ================= ЭКРАН ВЫБОРА КОМАНДЫ ================= -->
+<div id="screen-team-select" class="screen">
+    <h2>Выберите команду</h2>
+    <div class="menu-buttons">
+        <button id="btn-team-lazar" class="menu-btn" style="border-color:#4af;color:#4af">Lazar</button>
+        <button id="btn-team-cerber" class="menu-btn" style="border-color:#f44;color:#f44">Cerber</button>
+        <button id="btn-back-from-team" class="menu-btn secondary">Назад</button>
+    </div>
+</div>
+
+<!-- ================= ЭКРАН РАСПРЕДЕЛЕНИЯ ================= -->
+<div id="screen-distribute" class="screen" style="width: 100%; padding: 20px; overflow-y: auto;">
+    <h2>Экипировка команды</h2>
+    <div id="distribute-body"></div>
+    <div id="distribute-controls">
+        <h3 id="distribute-controls-title">Настройка солдата</h3>
+        <div style="margin-bottom: 5px; color: #9f9;">Класс:</div>
+        <div class="select-row" id="class-select-row"></div>
+        <div style="margin: 10px 0 5px 0; color: #9f9;">Оружие:</div>
+        <div class="select-row" id="weapon-select-row"></div>
+    </div>
+    <div class="menu-buttons" style="margin-top: 20px; align-items: center;">
+        <button id="btn-finish-distribute" class="menu-btn" style="display:none">В бой!</button>
+        <button id="btn-cancel-distribute" class="menu-btn secondary">Отмена</button>
+    </div>
+</div>
+
+<!-- ================= ЭКРАН ИГРЫ ================= -->
+<div id="screen-game" class="screen">
+    <div id="game-layout">
+        <div id="left-column">
+            <div id="game-sidebar">
+                <h3>Информация</h3>
+                <div id="soldier-info"><div class="info-empty">Выберите юнита</div></div>
+                <h3>Действия</h3>
+                <div id="action-buttons">
+                    <button class="action-btn" data-action="MOVE">Движение</button>
+                    <button class="action-btn" data-action="SHOOT">Атака</button>
+                    <button class="action-btn" data-action="HEAL" id="btn-action-heal" style="display:none">Лечить</button>
+                    <button class="action-btn" data-action="BINOCULAR" id="btn-action-binoc" style="display:none">Бинокль</button>
+                    <button class="action-btn" data-action="ENTER" id="btn-action-enter" style="display:none">Посадка</button>
+                    <button class="action-btn" data-action="EXIT" id="btn-action-exit" style="display:none">Высадка</button>
+                </div>
+                <hr style="width:100%; border-color:#333; margin: 5px 0;">
+                <button id="btn-end-turn" class="menu-btn">Передать ход</button>
+                <button id="btn-reset-camera" class="menu-btn secondary" style="font-size: 12px; padding: 6px;">Сбросить камеру</button>
+                <button id="btn-quit-game" class="menu-btn secondary">Сдаться</button>
+                <div id="turn-info" style="font-size: 12px; color: #888; text-align: center; margin-top: 10px; min-height: 30px;">Ход 1 • Ваш ход</div>
+            </div>
+            <div id="console-log"></div>
+        </div>
+        <div id="canvas-wrapper"><canvas id="game-canvas"></canvas></div>
+        <div id="game-overlay">
+            <h1 id="overlay-title">ПОБЕДА</h1>
+            <p id="overlay-desc">Вражеская команда уничтожена.</p>
+            <button class="menu-btn" id="btn-overlay-menu">В главное меню</button>
+        </div>
+    </div>
+</div>
+
+<!-- ================= УНИВЕРСАЛЬНОЕ МОДАЛЬНОЕ ОКНО ================= -->
+<div id="modal-overlay" class="modal-overlay">
+    <div class="modal-window">
+        <h2 id="modal-title">Заголовок</h2>
+        <p id="modal-text">Текст сообщения</p>
+        <div class="modal-buttons" id="modal-buttons"></div>
+
+        <!-- Форма авторизации -->
+        <div id="auth-form" style="display: none; flex-direction: column; gap: 10px; margin-top: 15px;">
+            <input type="text" id="auth-nickname" placeholder="Никнейм" style="padding: 10px; background: #222; border: 1px solid #444; color: #fff; border-radius: 4px; font-family: inherit;">
+            <input type="password" id="auth-password" placeholder="Пароль" style="padding: 10px; background: #222; border: 1px solid #444; color: #fff; border-radius: 4px; font-family: inherit;">
+            <div style="display: flex; gap: 10px; justify-content: center; margin-top: 10px;">
+                <button id="auth-submit" class="menu-btn">Войти</button>
+                <button id="auth-cancel" class="menu-btn secondary">Отмена</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="js/core/config.js"></script>
+<script src="js/core/assets.js"></script>
+<script src="js/core/storage.js"></script>
+<script src="js/map/tile.js"></script>
+<script src="js/map/gameMap.js"></script>
+<script src="js/entities/soldier.js"></script>
+<script src="js/entities/vehicle.js"></script>
+<script src="js/entities/particles.js"></script>
+<script src="js/scenes/editor.js"></script>
+<script src="js/scenes/game.js"></script>
+<script src="js/network/api.js"></script>
+<script src="js/ui/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+const CONFIG = {
+    TILE_SIZE: 24,
+    GRID_COLOR: 'rgba(0, 0, 0, 0.25)',
+    HOVER_COLOR: 'rgba(255, 255, 255, 0.9)',
+    FOG_COLOR: 'rgba(0, 0, 0, 0.85)',
+    MOVE_POINTS: 3,
+    SHOTS_PER_TURN: 1,
+    BINOCULAR_USES: 3,
+    MIN_ZOOM: 0.5,
+    MAX_ZOOM: 2.0,
+    ZOOM_STEP: 0.2,
+
+    MAP_SIZES: [
+        { w: 32, h: 32, label: '32×32', enabled: true },
+        { w: 64, h: 64, label: '64×64', enabled: false },
+        { w: 128, h: 128, label: '128×128', enabled: false },
+        { w: 256, h: 256, label: '256×256', enabled: false },
+    ],
+
+    GAME_MODES: [
+        { id: 'DM', label: 'Deathmatch', enabled: true },
+        { id: 'FRONT', label: 'Линия фронта', enabled: false },
+        { id: 'CAPTURE', label: 'Захват точек', enabled: false },
+    ],
+
+    TEAM_SIZES: [
+        { id: 'small', soldiers: 5, btr: 1, label: '5 солдат + 1 БТР', enabled: true,
+          roles: { COMMANDER: 1, SCOUT: 1, ASSAULT: 2, MEDIC: 1 } },
+        { id: 'medium', soldiers: 8, btr: 1, label: '8 солдат + 1 БТР', enabled: true,
+          roles: { COMMANDER: 1, SCOUT: 2, ASSAULT: 3, MEDIC: 2 } },
+        { id: 'large', soldiers: 10, btr: 2, label: '10 солдат + 2 БТР', enabled: true,
+          roles: { COMMANDER: 1, SCOUT: 2, ASSAULT: 5, MEDIC: 2 } },
+    ],
+
+    DEFAULT_MAP_SIZE: 32,
+    DEFAULT_MODE: 'DM',
+    DEFAULT_TEAM_SIZE: 'small',
+};
+
+const TILE_TYPES = {
+    GRASS:  { color: '#5aa046', sprite: 'GRASS',  passable: true,  evasion: 0,    label: 'Трава' },
+    FOREST: { color: '#1e6428', sprite: 'FOREST', passable: true,  evasion: 0.10, label: 'Лес'   },
+    HOUSE:  { color: '#966446', sprite: 'HOUSE',  passable: true,  evasion: 0.25, label: 'Дом'   },
+    WATER:  { color: '#3c78c8', sprite: 'WATER',  passable: false, evasion: 0,    label: 'Вода'  },
+
+    // Новые виды дорог (свойства одинаковые)
+    ROAD1:   { color: '#888888', sprite: 'ROAD1',   passable: true, evasion: 0, label: 'Дорога (гор.)' },
+    ROAD2:   { color: '#888888', sprite: 'ROAD2',   passable: true, evasion: 0, label: 'Дорога (верт.)' },
+    ROAD_R1: { color: '#888888', sprite: 'ROAD_R1', passable: true, evasion: 0, label: 'Поворот (верх)' },
+    ROAD_R2: { color: '#888888', sprite: 'ROAD_R2', passable: true, evasion: 0, label: 'Поворот (низ)' },
+    ROAD_R3: { color: '#888888', sprite: 'ROAD_R3', passable: true, evasion: 0, label: 'Поворот (лево-верх)' },
+    ROAD_R4: { color: '#888888', sprite: 'ROAD_R4', passable: true, evasion: 0, label: 'Поворот (лево-низ)' },
+    ROAD_C:  { color: '#888888', sprite: 'ROAD_C',  passable: true, evasion: 0, label: 'Перекресток' },
+};
+const DEFAULT_TILE = 'GRASS';
+
+const TEAMS = {
+    LAZAR:  { name: 'Lazar',  sprite: 'LAZAR', btrSprite: 'BTR_LAZAR' },
+    CERBER: { name: 'Cerber', sprite: 'CERBER', btrSprite: 'BTR_CERBER' }
+};
+
+const CLASSES = {
+    COMMANDER: {
+        name: 'Командир',
+        hpMod: 5, armorMod: 5, visMod: 0,
+        label: 'Командир',
+        isCommander: true
+    },
+    ASSAULT: { name: 'Штурмовик', hpMod: 5,  armorMod: 0,  visMod: 0, label: 'Штурмовик' },
+    MEDIC:   { name: 'Медик',     hpMod: -2, armorMod: 0,  visMod: 0, label: 'Медик' },
+    SCOUT:   { name: 'Разведчик', hpMod: -5, armorMod: 5,  visMod: 1, label: 'Разведчик' }
+};
+
+const WEAPONS = {
+    AK74:  { name: 'АК-74', hpDmg: 2, armorDmg: 4, range: 4, shots: 2, sound: 'SOUND_AK74' },
+    MOSIN: { name: 'Винтовка Мосина', hpDmg: 3, armorDmg: 6, range: 8, shots: 1, sound: 'SOUND_MOSIN' },
+    MP5:   { name: 'МП5', hpDmg: 4, armorDmg: 2, range: 3, shots: 2, sound: 'SOUND_MP5' },
+    RPG7:  { name: 'РПГ-7', hpDmg: 25, armorDmg: 15, range: 5, shots: 1, sound: 'SOUND_RPG', isRPG: true }
+};
+
+const BTR_STATS = {
+    maxHp: 30, maxArmor: 30, visibility: 3,
+    weaponName: 'Пулемет БТР', hpDmg: 5, armorDmg: 99, range: 4, sound: 'SOUND_BTR'
+};
+
+const BASE_STATS = { hp: 10, armor: 10, visibility: 2 };
+const MORALE_BONUS = { hp: 2, armor: 2 };
+
+// ГЛОБАЛЬНЫЕ КОНСТАНТЫ
+const SCREEN_WIDTH = CONFIG.MAP_SIZES[0].w * CONFIG.TILE_SIZE;
+const SCREEN_HEIGHT = CONFIG.MAP_SIZES[0].h * CONFIG.TILE_SIZE;
