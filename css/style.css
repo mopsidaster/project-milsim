@@ -40,6 +40,7 @@ body {
 /* Фон меню */
 #screen-menu {
     background-color: #1a1a1a;
+    /* background-image и background-position задаются в JS */
 }
 
 .menu-content {
@@ -52,6 +53,19 @@ body {
     align-items: center;
     gap: 24px;
     backdrop-filter: blur(4px);
+    box-shadow: inset 0 0 20px rgba(0,0,0,0.8);
+    position: relative;
+    overflow: hidden;
+}
+
+/* Декоративный шум для меню */
+#screen-menu::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background-image: url('data:image/svg+xml;utf8,<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"><filter id="noiseFilter"><feTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="3" stitchTiles="stitch"/></filter><rect width="100%" height="100%" filter="url(%23noiseFilter)" opacity="0.05"/></svg>');
+    pointer-events: none;
+    z-index: 0;
 }
 
 /* Убираем лишние флексы для редактора и игры */
@@ -60,49 +74,43 @@ body {
     padding-top: 20px;
 }
 
-/* ---------- Шрифты и заголовки ---------- */
-h1 { font-size: 56px; letter-spacing: 12px; color: #9f9; text-shadow: 0 0 20px rgba(150, 255, 150, 0.3); }
+h1 { font-size: 56px; letter-spacing: 12px; color: #9f9; text-shadow: 0 0 20px rgba(150, 255, 150, 0.3); z-index: 1;}
 h2 { font-size: 24px; letter-spacing: 4px; color: #9f9; }
 h3 { font-size: 14px; letter-spacing: 2px; color: #9f9; margin-bottom: 10px; }
 
 /* ---------- Кнопки ---------- */
-.menu-buttons { display: flex; flex-direction: column; gap: 12px; min-width: 220px; }
+.menu-buttons { display: flex; flex-direction: column; gap: 12px; min-width: 220px; z-index: 1;}
 .menu-btn {
     padding: 12px 20px; background: #2a2a2a; color: #ddd;
     border: 2px solid #444; border-radius: 4px;
     font-family: inherit; font-size: 16px; cursor: pointer; transition: all 0.15s;
+    position: relative;
+    overflow: hidden;
 }
 .menu-btn:hover { background: #3a3a3a; border-color: #9f9; color: #9f9; }
 .menu-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 .menu-btn.secondary:hover { border-color: #999; color: #ccc; }
 
+/* Эффект блика при наведении */
+.menu-btn::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+    transition: left 0.5s ease;
+}
+.menu-btn:hover::after {
+    left: 100%;
+}
+
 /* ---------- Настройка карты (select-row) ---------- */
-.select-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    justify-content: center;
-}
-
-.select-row .menu-btn {
-    min-width: auto;
-    padding: 8px 16px;
-    font-size: 14px;
-}
-
-.select-row .menu-btn.active {
-    border-color: #9f9;
-    color: #9f9;
-    background: #1c2a1c;
-}
-
-.select-row .menu-btn.disabled {
-    opacity: 0.3;
-    cursor: not-allowed;
-    border-color: #333;
-    color: #555;
-    pointer-events: none;
-}
+.select-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.select-row .menu-btn { min-width: auto; padding: 8px 16px; font-size: 14px; }
+.select-row .menu-btn.active { border-color: #9f9; color: #9f9; background: #1c2a1c; }
+.select-row .menu-btn.disabled { opacity: 0.3; cursor: not-allowed; border-color: #333; color: #555; pointer-events: none; }
 
 /* ---------- Список карт ---------- */
 .map-list { display: flex; flex-direction: column; gap: 8px; max-height: 50vh; overflow-y: auto; min-width: 320px; padding: 8px; background: #111; border: 2px solid #333; border-radius: 4px; }
@@ -123,55 +131,14 @@ h3 { font-size: 14px; letter-spacing: 2px; color: #9f9; margin-bottom: 10px; }
 .tool-btn .swatch { width: 18px; height: 18px; border-radius: 3px; border: 1px solid #444; flex-shrink: 0; }
 #editor-canvas-wrap { position: relative; }
 
-/* ---------- Выпадающее меню (Дороги) ---------- */
-.dropdown-container {
-    position: relative;
-    width: 100%;
-}
-
-.dropdown-toggle {
-    width: 100%;
-    justify-content: flex-start;
-    position: relative;
-}
-
-.dropdown-menu {
-    display: none;
-    position: absolute;
-    top: 100%;
-    left: 0;
-    width: 100%;
-    background: #1a1a1a;
-    border: 2px solid #444;
-    border-top: none;
-    border-radius: 0 0 4px 4px;
-    z-index: 100;
-    flex-direction: column;
-    box-shadow: 0 4px 6px rgba(0,0,0,0.3);
-}
-
-.dropdown-menu.show {
-    display: flex;
-}
-
-.dropdown-item {
-    border: none;
-    border-bottom: 1px solid #333;
-    border-radius: 0;
-    background: transparent;
-    padding: 8px 10px;
-    text-align: left;
-    width: 100%;
-}
-
-.dropdown-item:last-child {
-    border-bottom: none;
-}
-
-.dropdown-item:hover {
-    background: #2a2a2a;
-    color: #9f9;
-}
+/* ---------- Выпадающее меню ---------- */
+.dropdown-container { position: relative; width: 100%; margin-bottom: 4px; }
+.dropdown-toggle { width: 100%; justify-content: flex-start; position: relative; display: flex; align-items: center; }
+.dropdown-menu { display: none; position: absolute; top: 100%; left: 0; width: 100%; background: #1a1a1a; border: 2px solid #444; border-top: none; border-radius: 0 0 4px 4px; z-index: 100; flex-direction: column; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+.dropdown-menu.show { display: flex; }
+.dropdown-item { border: none; border-bottom: 1px solid #333; border-radius: 0; background: transparent; padding: 8px 10px; text-align: left; width: 100%; font-size: 13px; }
+.dropdown-item:last-child { border-bottom: none; }
+.dropdown-item:hover { background: #2a2a2a; color: #9f9; }
 
 /* ---------- Игровой холст ---------- */
 #game-canvas, #editor-canvas {
@@ -181,14 +148,10 @@ h3 { font-size: 14px; letter-spacing: 2px; color: #9f9; margin-bottom: 10px; }
     margin: 0;
     padding: 0;
     flex-shrink: 0;
-
-    /* Ключевой момент для браузера: запрещаем размытие при растяжении/зуме */
-    image-rendering: -moz-crisp-edges;   /* Firefox */
-    image-rendering: -webkit-optimize-contrast; /* Webkit (Chrome/Safari) */
-    image-rendering: crisp-edges;        /* Стандарт */
-    image-rendering: pixelated;          /* Современный стандарт */
-
-    /* Убираем сглаживание шрифтов внутри canvas */
+    image-rendering: -moz-crisp-edges;
+    image-rendering: -webkit-optimize-contrast;
+    image-rendering: crisp-edges;
+    image-rendering: pixelated;
     -webkit-font-smoothing: none;
     -moz-osx-font-smoothing: grayscale;
 }
@@ -197,56 +160,12 @@ h3 { font-size: 14px; letter-spacing: 2px; color: #9f9; margin-bottom: 10px; }
 #hud span { color: #9f9; }
 
 /* ---------- ЭКРАН ИГРЫ ---------- */
-#game-layout {
-    display: flex;
-    gap: 16px;
-    position: relative;
-    align-items: flex-start;
-}
+#game-layout { display: flex; gap: 16px; position: relative; align-items: flex-start; }
+#left-column { display: flex; flex-direction: column; gap: 10px; width: 240px; height: 768px; flex-shrink: 0; }
+#canvas-wrapper { position: relative; margin: 0; padding: 0; line-height: 0; font-size: 0; max-height: 80vh; overflow: auto; }
 
-#left-column {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    width: 240px;
-    height: 768px;
-    flex-shrink: 0;
-}
-
-#canvas-wrapper {
-    position: relative;
-    margin: 0;
-    padding: 0;
-    line-height: 0;
-    font-size: 0;
-    max-height: 80vh;
-    overflow: auto;
-}
-
-/* ---------- Игровой сайдбар ---------- */
-#game-sidebar {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 12px;
-    background: #111;
-    border: 2px solid #333;
-    border-radius: 4px;
-    flex-grow: 1;
-    overflow-y: auto;
-}
-
-#soldier-info {
-    background: #1a1a1a;
-    padding: 10px;
-    border-radius: 4px;
-    font-size: 13px;
-    border: 1px solid #333;
-    line-height: 1.6;
-    min-height: 50px;
-    flex-shrink: 0;
-}
-
+#game-sidebar { display: flex; flex-direction: column; gap: 10px; padding: 12px; background: #111; border: 2px solid #333; border-radius: 4px; flex-grow: 1; overflow-y: auto; }
+#soldier-info { background: #1a1a1a; padding: 10px; border-radius: 4px; font-size: 13px; border: 1px solid #333; line-height: 1.6; min-height: 50px; flex-shrink: 0; }
 #soldier-info .info-empty { color: #666; font-style: italic; text-align: center; padding: 40px 0; }
 #soldier-info .info-line { display: flex; justify-content: space-between; }
 #soldier-info .info-line .label { color: #888; }
@@ -259,21 +178,7 @@ h3 { font-size: 14px; letter-spacing: 2px; color: #9f9; margin-bottom: 10px; }
 .action-btn.active { border-color: #ff9; color: #ff9; background: #2a2a1a; }
 .action-btn:disabled { opacity: 0.3; cursor: not-allowed; }
 
-#console-log {
-    background: rgba(0, 0, 0, 0.85);
-    border: 1px solid #444;
-    color: #9f9;
-    font-family: monospace;
-    font-size: 12px;
-    padding: 8px;
-    border-radius: 4px;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    height: 120px;
-    overflow-y: auto;
-    flex-shrink: 0;
-}
+#console-log { background: rgba(0, 0, 0, 0.85); border: 1px solid #444; color: #9f9; font-family: monospace; font-size: 12px; padding: 8px; border-radius: 4px; display: flex; flex-direction: column; gap: 2px; height: 120px; overflow-y: auto; flex-shrink: 0; }
 .console-msg { opacity: 0; animation: fadeInOut 3s forwards; }
 @keyframes fadeInOut { 0% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
 
@@ -295,51 +200,16 @@ h3 { font-size: 14px; letter-spacing: 2px; color: #9f9; margin-bottom: 10px; }
 #distribute-controls .weapon-btn.disabled { opacity: 0.3; cursor: not-allowed; pointer-events: none; border-color: #333; }
 
 /* ---------- Оверлей победы ---------- */
-#game-overlay {
-    position: absolute;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.8);
-    display: none;
-    justify-content: center;
-    align-items: center;
-    flex-direction: column;
-    gap: 20px;
-    z-index: 9000;
-}
+#game-overlay { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.8); display: none; justify-content: center; align-items: center; flex-direction: column; gap: 20px; z-index: 9000; }
 #game-overlay.active { display: flex; }
 #game-overlay h1 { font-size: 48px; letter-spacing: 4px; }
 #game-overlay p { color: #aaa; font-size: 18px; }
 
 /* ---------- Универсальное модальное окно ---------- */
-.modal-overlay {
-    position: fixed;
-    top: 0; left: 0; right: 0; bottom: 0;
-    background: rgba(0, 0, 0, 0.75);
-    display: none;
-    justify-content: center;
-    align-items: center;
-    z-index: 9999;
-    backdrop-filter: blur(2px);
-}
+.modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.75); display: none; justify-content: center; align-items: center; z-index: 9999; backdrop-filter: blur(2px); }
 .modal-overlay.active { display: flex; }
-
-.modal-window {
-    background: #1a1a1a;
-    border: 2px solid #444;
-    border-radius: 8px;
-    padding: 24px 32px;
-    min-width: 320px;
-    max-width: 500px;
-    text-align: center;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-    animation: modalPop 0.2s ease-out;
-}
-
-@keyframes modalPop {
-    0% { transform: scale(0.9); opacity: 0; }
-    100% { transform: scale(1); opacity: 1; }
-}
-
+.modal-window { background: #1a1a1a; border: 2px solid #444; border-radius: 8px; padding: 24px 32px; min-width: 320px; max-width: 500px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5); animation: modalPop 0.2s ease-out; }
+@keyframes modalPop { 0% { transform: scale(0.9); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
 .modal-window h2 { color: #9f9; margin-bottom: 12px; font-size: 22px; letter-spacing: 2px; }
 .modal-window p { color: #ccc; margin-bottom: 24px; font-size: 15px; line-height: 1.5; }
 .modal-buttons { display: flex; justify-content: center; gap: 12px; }

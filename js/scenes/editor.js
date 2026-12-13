@@ -31,7 +31,6 @@ class Editor {
         this.selectedSize = size || CONFIG.MAP_SIZES[0];
         this.selectedTeamSize = teamSize || CONFIG.TEAM_SIZES[0];
 
-        // Обновляем размеры холста под карту
         this.canvas.width = map.width * CONFIG.TILE_SIZE;
         this.canvas.height = map.height * CONFIG.TILE_SIZE;
 
@@ -145,7 +144,6 @@ class Editor {
         const ts = CONFIG.TILE_SIZE;
 
         ctx.imageSmoothingEnabled = false;
-        ctx.imageSmoothingQuality = 'high';
 
         ctx.fillStyle = '#000';
         ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
@@ -180,13 +178,9 @@ class Editor {
                 spriteKey = s.team === 'LAZAR' ? 'BTR_LAZAR' : 'BTR_CERBER';
             } else {
                 const tile = this.map.getTile(s.x, s.y);
-                if (tile.type === 'FOREST') {
-                    spriteKey = s.team === 'LAZAR' ? 'L_IN_FOREST' : 'C_IN_FOREST';
-                } else if (tile.type === 'HOUSE') {
-                    spriteKey = s.team === 'LAZAR' ? 'L_IN_HOUSE' : 'C_IN_HOUSE';
-                } else {
-                    spriteKey = s.team === 'LAZAR' ? 'LAZAR_S' : 'CERBER_S';
-                }
+                if (tile.type === 'FOREST') spriteKey = s.team === 'LAZAR' ? 'L_IN_FOREST' : 'C_IN_FOREST';
+                else if (tile.type === 'HOUSE') spriteKey = s.team === 'LAZAR' ? 'L_IN_HOUSE' : 'C_IN_HOUSE';
+                else spriteKey = s.team === 'LAZAR' ? 'LAZAR_S' : 'CERBER_S';
             }
 
             const img = Assets.getImage(spriteKey);

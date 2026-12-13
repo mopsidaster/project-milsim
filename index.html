@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MILSIM v0.1.1</title>
+    <title>MILSIM v0.1.2</title>
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -35,22 +35,23 @@
     </div>
 </div>
 
-<!-- ================= ЭКРАН НАСТРОЕК КАРТЫ (ПЕРЕД РЕДАКТОРОМ) ================= -->
+<!-- ================= ЭКРАН МЕНЮ РЕДАКТОРА ================= -->
+<div id="screen-editor-menu" class="screen">
+    <h2>Редактор карт</h2>
+    <div class="menu-buttons">
+        <button id="btn-editor-new" class="menu-btn">Создать новую карту</button>
+        <button id="btn-editor-edit" class="menu-btn">Изменить существующую</button>
+        <button id="btn-editor-back" class="menu-btn secondary">Назад</button>
+    </div>
+</div>
+
+<!-- ================= ЭКРАН НАСТРОЕК КАРТЫ ================= -->
 <div id="screen-map-setup" class="screen">
     <h2>Параметры карты</h2>
     <div style="display: flex; flex-direction: column; gap: 20px; width: 500px; margin-top: 20px;">
-        <div>
-            <h3>Режим игры</h3>
-            <div id="mode-select" class="select-row"></div>
-        </div>
-        <div>
-            <h3>Размер карты</h3>
-            <div id="size-select" class="select-row"></div>
-        </div>
-        <div>
-            <h3>Размер команды</h3>
-            <div id="team-select" class="select-row"></div>
-        </div>
+        <div><h3>Режим игры</h3><div id="mode-select" class="select-row"></div></div>
+        <div><h3>Размер карты</h3><div id="size-select" class="select-row"></div></div>
+        <div><h3>Размер команды</h3><div id="team-select" class="select-row"></div></div>
         <div class="menu-buttons" style="margin-top: 20px; align-items: center;">
             <button id="btn-confirm-map-setup" class="menu-btn">Продолжить</button>
             <button id="btn-cancel-map-setup" class="menu-btn secondary">Отмена</button>
@@ -58,9 +59,9 @@
     </div>
 </div>
 
-<!-- ================= ЭКРАН ВЫБОРА КАРТЫ (ДЛЯ ИГРЫ) ================= -->
+<!-- ================= ЭКРАН ВЫБОРА КАРТЫ (ДЛЯ ИГРЫ И РЕДАКТОРА) ================= -->
 <div id="screen-maps" class="screen">
-    <h2>Выбор карты</h2>
+    <h2 id="maps-title">Выбор карты</h2>
     <div id="map-list" class="map-list"></div>
     <div class="menu-buttons">
         <button id="btn-create-map" class="menu-btn">Создать новую</button>
@@ -76,15 +77,14 @@
             <div id="tool-list"></div>
             <hr>
             <button id="btn-save-map" class="menu-btn">Сохранить</button>
+            <button id="btn-export-map" class="menu-btn secondary" style="font-size: 14px; padding: 8px;">Экспорт</button>
+            <button id="btn-import-map" class="menu-btn secondary" style="font-size: 14px; padding: 8px;">Импорт</button>
+            <input type="file" id="import-map-file" accept=".json" style="display: none;">
             <button id="btn-exit-editor" class="menu-btn secondary">В меню</button>
         </div>
         <div id="editor-canvas-wrap">
             <canvas id="editor-canvas"></canvas>
-            <div id="hud">
-                <span id="coords">—</span>
-                <span id="tile-type">—</span>
-                <span id="map-name">—</span>
-            </div>
+            <div id="hud"><span id="coords">—</span><span id="tile-type">—</span><span id="map-name">—</span></div>
         </div>
     </div>
 </div>
@@ -122,10 +122,7 @@
         <div id="left-column">
             <div id="game-sidebar">
                 <h3>Информация</h3>
-                <div id="soldier-info">
-                    <div class="info-empty">Выберите юнита</div>
-                </div>
-
+                <div id="soldier-info"><div class="info-empty">Выберите юнита</div></div>
                 <h3>Действия</h3>
                 <div id="action-buttons">
                     <button class="action-btn" data-action="MOVE">Движение</button>
@@ -135,33 +132,20 @@
                     <button class="action-btn" data-action="ENTER" id="btn-action-enter" style="display:none">Посадка</button>
                     <button class="action-btn" data-action="EXIT" id="btn-action-exit" style="display:none">Высадка</button>
                 </div>
-
                 <hr style="width:100%; border-color:#333; margin: 5px 0;">
-
                 <button id="btn-end-turn" class="menu-btn">Передать ход</button>
                 <button id="btn-reset-camera" class="menu-btn secondary" style="font-size: 12px; padding: 6px;">Сбросить камеру</button>
                 <button id="btn-quit-game" class="menu-btn secondary">Сдаться</button>
-
-                <div id="turn-info" style="font-size: 12px; color: #888; text-align: center; margin-top: 10px; min-height: 30px;">
-                    Ход 1 • Ваш ход
-                </div>
+                <div id="turn-info" style="font-size: 12px; color: #888; text-align: center; margin-top: 10px; min-height: 30px;">Ход 1 • Ваш ход</div>
             </div>
-
-            <!-- Консоль -->
             <div id="console-log"></div>
         </div>
-
-        <div id="canvas-wrapper">
-            <canvas id="game-canvas"></canvas>
-        </div>
-
-        <!-- Оверлей победы/поражения -->
+        <div id="canvas-wrapper"><canvas id="game-canvas"></canvas></div>
         <div id="game-overlay">
             <h1 id="overlay-title">ПОБЕДА</h1>
             <p id="overlay-desc">Вражеская команда уничтожена.</p>
             <button class="menu-btn" id="btn-overlay-menu">В главное меню</button>
         </div>
-
     </div>
 </div>
 
@@ -181,6 +165,7 @@
 <script src="js/map/gameMap.js"></script>
 <script src="js/entities/soldier.js"></script>
 <script src="js/entities/vehicle.js"></script>
+<script src="js/entities/particles.js"></script>
 <script src="js/scenes/editor.js"></script>
 <script src="js/scenes/game.js"></script>
 <script src="js/ui/ui.js"></script>

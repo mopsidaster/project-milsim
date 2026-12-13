@@ -7,7 +7,7 @@ window.addEventListener('load', async () => {
             HOUSE:  'assets/tiles/house.png',
             WATER:  'assets/tiles/water.png',
 
-            // Новые текстуры дорог
+            // Дороги
             ROAD1:   'assets/tiles/road1.png',
             ROAD2:   'assets/tiles/road2.png',
             ROAD_R1: 'assets/tiles/road-r1.png',
@@ -16,7 +16,7 @@ window.addEventListener('load', async () => {
             ROAD_R4: 'assets/tiles/road-r4.png',
             ROAD_C:  'assets/tiles/road-c.png',
 
-            // Новые текстуры юнитов
+            // Юниты
             LAZAR_S: 'assets/soldiers/lazar-s.png',
             CERBER_S: 'assets/soldiers/cerber-s.png',
             L_IN_FOREST: 'assets/soldiers/l-in-forest.png',
@@ -24,7 +24,7 @@ window.addEventListener('load', async () => {
             L_IN_HOUSE: 'assets/soldiers/l-in-house.png',
             C_IN_HOUSE: 'assets/soldiers/c-in-house.png',
 
-            // Техника
+            // Техника (названия оставляем прежними)
             BTR_LAZAR: 'assets/soldiers/btr-l.png',
             BTR_CERBER: 'assets/soldiers/btr-c.png',
 
@@ -40,6 +40,27 @@ window.addEventListener('load', async () => {
         menuScreen.style.backgroundImage = 'url(assets/panelka.jpg)';
         menuScreen.style.backgroundSize = 'cover';
         menuScreen.style.backgroundPosition = 'center';
+
+        // --- Эффект параллакса для меню ---
+        let mouseX = 0, mouseY = 0;
+        let bgX = 0, bgY = 0;
+
+        document.addEventListener('mousemove', (e) => {
+            if (menuScreen.classList.contains('active')) {
+                mouseX = (e.clientX / window.innerWidth - 0.5) * 20;
+                mouseY = (e.clientY / window.innerHeight - 0.5) * 20;
+            }
+        });
+
+        function animateMenu() {
+            if (menuScreen.classList.contains('active')) {
+                bgX += (mouseX - bgX) * 0.05;
+                bgY += (mouseY - bgY) * 0.05;
+                menuScreen.style.backgroundPosition = `calc(50% + ${bgX}px) calc(50% + ${bgY}px)`;
+            }
+            requestAnimationFrame(animateMenu);
+        }
+        animateMenu();
 
         const editor = new Editor(document.getElementById('editor-canvas'));
         UI.init(editor);

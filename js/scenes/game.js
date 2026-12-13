@@ -2,6 +2,7 @@ class Game {
     constructor(canvas, mapData, playerTeam, teamSize) {
         this.canvas = canvas;
         this.ctx = canvas.getContext('2d');
+
         this.canvas.width = mapData.width * CONFIG.TILE_SIZE;
         this.canvas.height = mapData.height * CONFIG.TILE_SIZE;
         this.canvas.style.width = this.canvas.width + 'px';
@@ -29,6 +30,10 @@ class Game {
         this.hover = { x: -1, y: -1 };
         this.tempVisibleTiles = new Map();
 
+        this.effects = [];
+        this.burningWrecks = [];
+        this.wrecks = [];
+
         this.currentAmbient = Assets.playRandomMenuMusic();
 
         this.onStateChange = () => {};
@@ -45,7 +50,6 @@ class Game {
     }
 
     _updateMorale() {
-        // Проверяем командиров для каждой команды
         ['LAZAR', 'CERBER'].forEach(team => {
             const hasCommander = this.map.soldiers.some(s =>
                 s.team === team && s.classType === 'COMMANDER' && !s.isDead
@@ -96,6 +100,32 @@ class Game {
             this.cameraX += dx / this.zoom;
             this.cameraY += dy / this.zoom;
             this._clampCamera();
+        }
+
+        let needsRender = dx !== 0 || dy !== 0;
+
+        for (let i = this.effects.length - 1; i >= 0; i--) {
+            const fx = this.effects[i];
+            fx.update();
+            if (fx.life <= 0) {
+                this.effects.splice(i, 1);
+            }
+            needsRender = true;
+        }
+
+        for (let i = this.burningWrecks.length - 1; i >= 0; i--) {
+            const fx = this.burningWrecks[i];
+            fx.fire.update();
+            fx.smoke.update();
+
+            fx.timer -= dt;
+            if (fx.timer <= 0) {
+                this.burningWrecks.splice(i, 1);
+            }
+            needsRender = true;
+        }
+
+        if (needsRender) {
             this.render();
         }
 
@@ -171,12 +201,10 @@ class Game {
         const players = this.map.soldiers.filter(s => s.team === this.playerTeam && !s.isDead);
         if (players.length === 0) return;
 
-        // Приоритеты для РПГ: ищем БТР
         if (enemy.weaponType === 'RPG7') {
             const btrs = players.filter(p => p.isVehicle);
             const infantry = players.filter(p => !p.isVehicle);
 
-            // Если есть БТР — целимся в него
             if (btrs.length > 0) {
                 let nearestBtr = null, minDist = Infinity;
                 btrs.forEach(btr => {
@@ -188,17 +216,13 @@ class Game {
                     enemy.shotsLeft--;
                     return;
                 }
-                // Идем к БТР
                 if (nearestBtr) {
                     this._moveTowards(enemy, nearestBtr.x, nearestBtr.y, enemy.movePointsLeft);
                     return;
                 }
             }
 
-            // Если БТР нет — избегаем пехоты (идем в сторону, но не атакуем)
-            // Просто движемся к укрытию/отступаем
             if (infantry.length > 0) {
-                // Ищем укрытие подальше от врагов
                 const safeTile = this._findSafeTile(enemy, infantry);
                 if (safeTile) {
                     this._moveTowards(enemy, safeTile.x, safeTile.y, enemy.movePointsLeft);
@@ -207,9 +231,7 @@ class Game {
             }
         }
 
-        // Приоритет для разведчика: бинокль
         if (enemy.classType === 'SCOUT' && enemy.binocularUses > 0) {
-            // Ищем скопление врагов в радиусе 4
             let bestTarget = null, bestCount = 0;
             players.forEach(p => {
                 const d = this._dist(enemy.x, enemy.y, p.x, p.y);
@@ -220,7 +242,6 @@ class Game {
             });
 
             if (bestTarget && bestCount >= 2) {
-                // Используем бинокль
                 for (let dx = -4; dx <= 4; dx++) {
                     for (let dy = -4; dy <= 4; dy++) {
                         this.tempVisibleTiles.set(`${bestTarget.x + dx},${bestTarget.y + dy}`, 2);
@@ -232,10 +253,8 @@ class Game {
             }
         }
 
-        // Обычная логика для стрелков
         let nearest = null, nearestDist = Infinity;
         for (const p of players) {
-            // Игнорируем БТР для обычного оружия
             if (enemy.weaponType !== 'RPG7' && p.isVehicle) continue;
 
             const d = this._dist(enemy.x, enemy.y, p.x, p.y);
@@ -282,6 +301,8 @@ class Game {
 
     _executeRPGShot(attacker, tx, ty) {
         Assets.playSound('SOUND_RPG', 0.6);
+        this.effects.push(new Particle(tx, ty, 'explosion'));
+
         this.map.soldiers.forEach(s => {
             if (s.team !== attacker.team && this._dist(s.x, s.y, tx, ty) <= 4) {
                 if (s.isVehicle) s.takeDamage(WEAPONS.RPG7.hpDmg, WEAPONS.RPG7.armorDmg);
@@ -292,7 +313,6 @@ class Game {
     }
 
     _findSafeTile(enemy, infantry) {
-        // Простой поиск клетки, которая дальше всего от пехоты
         let bestTile = null, bestDist = -1;
         for (let dx = -2; dx <= 2; dx++) {
             for (let dy = -2; dy <= 2; dy++) {
@@ -315,6 +335,8 @@ class Game {
 
     _resolveBtrShot(attacker, target) {
         Assets.playSound('SOUND_BTR', 0.7);
+        this.effects.push(new Particle(attacker.x, attacker.y, 'tracer', target.x, target.y));
+
         if (target.isVehicle) target.takeDamage(5, 15);
         else target.takeDamage(5, 99);
         this.onMessage(`БТР атакует!`);
@@ -427,8 +449,8 @@ class Game {
     }
 
     _clampCamera() {
-        const maxX = Math.max(0, this.canvas.width - (this.canvas.width / this.zoom));
-        const maxY = Math.max(0, this.canvas.height - (this.canvas.height / this.zoom));
+        const maxX = Math.max(0, (this.map.width * CONFIG.TILE_SIZE) - (this.canvas.width / this.zoom));
+        const maxY = Math.max(0, (this.map.height * CONFIG.TILE_SIZE) - (this.canvas.height / this.zoom));
         this.cameraX = Math.max(0, Math.min(this.cameraX, maxX));
         this.cameraY = Math.max(0, Math.min(this.cameraY, maxY));
     }
@@ -503,10 +525,10 @@ class Game {
             }
             const dist = this._dist(this.selectedSoldier.x, this.selectedSoldier.y, x, y);
             let maxMove = this.selectedSoldier.movePointsLeft;
-            if (tile.type === 'ROAD' && !this.selectedSoldier.roadBonusUsed) maxMove += this.selectedSoldier.isVehicle ? 2 : 1;
+            if (tile.type.startsWith('ROAD') && !this.selectedSoldier.roadBonusUsed) maxMove += this.selectedSoldier.isVehicle ? 2 : 1;
             if (dist > maxMove) { this.onMessage(`Осталось шагов: ${this.selectedSoldier.movePointsLeft}`); return; }
             this.selectedSoldier.movePointsLeft -= dist;
-            if (tile.type === 'ROAD' && !this.selectedSoldier.roadBonusUsed) {
+            if (tile.type.startsWith('ROAD') && !this.selectedSoldier.roadBonusUsed) {
                 this.selectedSoldier.roadBonusUsed = true;
                 this.selectedSoldier.movePointsLeft += this.selectedSoldier.isVehicle ? 2 : 1;
                 this.onMessage('Бонус дороги');
@@ -517,7 +539,6 @@ class Game {
 
         if (this.actionMode === 'SHOOT') {
             if (!clicked || clicked.team !== this.enemyTeam) {
-                // Для РПГ можно стрелять по любой клетке
                 if (this.selectedSoldier.weaponType === 'RPG7' && tile) {
                     if (this.selectedSoldier.shotsLeft <= 0) { this.onMessage('Нет выстрелов'); return; }
                     const dist = this._dist(this.selectedSoldier.x, this.selectedSoldier.y, x, y);
@@ -575,6 +596,8 @@ class Game {
 
     _resolveShot(attacker, target, weapon, dist) {
         if (weapon.sound) Assets.playSound(weapon.sound, 0.6);
+        this.effects.push(new Particle(attacker.x, attacker.y, 'tracer', target.x, target.y));
+
         const tile = this.map.getTile(target.x, target.y);
         let hits = 0;
         for (let i = 0; i < weapon.shots; i++) {
@@ -601,7 +624,33 @@ class Game {
     }
 
     _cleanupDead() {
-        this.map.soldiers.forEach(s => { if (s.isVehicle && s.isDead && s.passengers.length > 0) { s.passengers.forEach(p => p.isDead = true); s.passengers = []; } });
+        this.map.soldiers.forEach(s => {
+            if (s.isVehicle && s.isDead) {
+                if (s.passengers.length > 0) {
+                    this.onMessage('БТР уничтожен! Экипаж погиб.');
+                    s.passengers.forEach(p => p.isDead = true);
+                    s.passengers = [];
+                }
+
+                this.wrecks.push({ x: s.x, y: s.y, team: s.team });
+
+                this.effects.push(new Particle(s.x, s.y, 'explosion'));
+                this.effects.push(new Particle(s.x + 1, s.y, 'explosion'));
+
+                this.burningWrecks.push({
+                    x: s.x, y: s.y,
+                    fire: new Particle(s.x, s.y, 'fire'),
+                    smoke: new Particle(s.x + 0.5, s.y, 'smoke'),
+                    timer: 60.0
+                });
+                this.burningWrecks.push({
+                    x: s.x + 1, y: s.y,
+                    fire: new Particle(s.x + 1, s.y, 'fire'),
+                    smoke: new Particle(s.x + 1.5, s.y, 'smoke'),
+                    timer: 60.0
+                });
+            }
+        });
         this.map.soldiers = this.map.soldiers.filter(s => !s.isDead);
         if (this.selectedSoldier && this.selectedSoldier.isDead) { this.selectedSoldier = null; this.onSoldierSelected(null); }
         this._updateMorale();
@@ -611,7 +660,7 @@ class Game {
         if (this.phase === 'GAME_OVER') return;
         const alive = {
             player: this.map.soldiers.some(s => s.team === this.playerTeam),
-            enemy: this.map.soldiers.some(s => s.team === this.enemyTeam),
+            enemy:  this.map.soldiers.some(s => s.team === this.enemyTeam),
         };
         if (!alive.player && !alive.enemy) return;
         if (!alive.player) { this.phase = 'GAME_OVER'; this.onMessage('Поражение'); setTimeout(() => window.currentUI.showGameOver(false), 500); }
@@ -653,10 +702,7 @@ class Game {
     render() {
         const ctx = this.ctx;
         const ts = CONFIG.TILE_SIZE;
-
-        // --- НАСТРОЙКА ЧЁТКОСТИ ---
-        ctx.imageSmoothingEnabled = false; // Отключаем размытие пикселей
-        ctx.imageSmoothingQuality = 'high'; // (опционально) Качество
+        ctx.imageSmoothingEnabled = false;
 
         ctx.fillStyle = '#000';
         ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
@@ -664,28 +710,21 @@ class Game {
         ctx.scale(this.zoom, this.zoom);
         ctx.translate(-this.cameraX, -this.cameraY);
 
-        // Тайлы
+        // 1. Тайлы
         for (let x = 0; x < this.map.width; x++) {
             for (let y = 0; y < this.map.height; y++) {
                 const tile = this.map.tiles[x][y];
-                // Улучшенная отрисовка дорог (выбор случайного варианта для редактора)
-                let spriteKey = TILE_TYPES[tile.type].sprite;
-                if (tile.type === 'ROAD') {
-                    // В игре используем простой ROAD, или можно выбирать по позиции
-                    spriteKey = 'ROAD';
-                }
+                const spriteKey = TILE_TYPES[tile.type].sprite;
                 const img = Assets.getImage(spriteKey);
                 if (img) ctx.drawImage(img, x * ts, y * ts, ts, ts);
                 else { ctx.fillStyle = tile.color; ctx.fillRect(x * ts, y * ts, ts, ts); }
             }
         }
 
-        // Подсветка движения (улучшено: ярче и с обводкой)
+        // 2. Подсветка движения
         if (this.selectedSoldier && this.phase === 'PLAYER' && this.actionMode === 'MOVE') {
             const s = this.selectedSoldier;
             let maxM = s.movePointsLeft;
-
-            // Сначала рисуем полупрозрачную заливку
             ctx.fillStyle = 'rgba(150, 255, 150, 0.25)';
             for (let dx = -maxM; dx <= maxM; dx++) {
                 for (let dy = -maxM; dy <= maxM; dy++) {
@@ -701,7 +740,6 @@ class Game {
                     ctx.fillRect(nx * ts, ny * ts, ts, ts);
                 }
             }
-            // Затем контур
             ctx.strokeStyle = 'rgba(150, 255, 150, 0.6)';
             ctx.lineWidth = 1;
             for (let dx = -maxM; dx <= maxM; dx++) {
@@ -720,7 +758,7 @@ class Game {
             }
         }
 
-        // Подсветка действий
+        // 3. Подсветка действий
         if (this.selectedSoldier && this.actionMode !== 'MOVE') {
             const s = this.selectedSoldier;
             let radius = 3;
@@ -743,7 +781,19 @@ class Game {
             }
         }
 
-        // Юниты
+        // 4. Сгоревшая техника
+        this.wrecks.forEach(w => {
+            ctx.fillStyle = '#0a0a0a';
+            ctx.fillRect(w.x * ts, w.y * ts, ts * 2, ts);
+            ctx.strokeStyle = '#222';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(w.x * ts + 1, w.y * ts + 1, ts * 2 - 2, ts - 2);
+            ctx.fillStyle = '#111';
+            ctx.fillRect(w.x * ts + ts/2 - 2, w.y * ts + 4, 4, ts - 8);
+            ctx.fillRect(w.x * ts + ts + ts/2 - 2, w.y * ts + 4, 4, ts - 8);
+        });
+
+        // 5. Юниты
         this.map.soldiers.forEach(s => {
             if (s.team === this.playerTeam || this.visibleEnemies.has(s.id)) {
                 let spriteKey;
@@ -751,13 +801,9 @@ class Game {
                     spriteKey = s.team === 'LAZAR' ? 'BTR_LAZAR' : 'BTR_CERBER';
                 } else {
                     const tile = this.map.getTile(s.x, s.y);
-                    if (tile.type === 'FOREST') {
-                        spriteKey = s.team === 'LAZAR' ? 'L_IN_FOREST' : 'C_IN_FOREST';
-                    } else if (tile.type === 'HOUSE') {
-                        spriteKey = s.team === 'LAZAR' ? 'L_IN_HOUSE' : 'C_IN_HOUSE';
-                    } else {
-                        spriteKey = s.team === 'LAZAR' ? 'LAZAR_S' : 'CERBER_S';
-                    }
+                    if (tile.type === 'FOREST') spriteKey = s.team === 'LAZAR' ? 'L_IN_FOREST' : 'C_IN_FOREST';
+                    else if (tile.type === 'HOUSE') spriteKey = s.team === 'LAZAR' ? 'L_IN_HOUSE' : 'C_IN_HOUSE';
+                    else spriteKey = s.team === 'LAZAR' ? 'LAZAR_S' : 'CERBER_S';
                 }
 
                 const img = Assets.getImage(spriteKey);
@@ -770,7 +816,6 @@ class Game {
                     else { ctx.beginPath(); ctx.arc(s.x * ts + ts/2, s.y * ts + ts/2, ts/3, 0, Math.PI*2); ctx.fill(); }
                 }
 
-                // Желтое обрамление командира
                 if (s.classType === 'COMMANDER') {
                     ctx.strokeStyle = '#ffd700';
                     ctx.lineWidth = 2;
@@ -779,7 +824,16 @@ class Game {
             }
         });
 
-        // Туман
+        // 6. Огонь и дым
+        this.burningWrecks.forEach(w => {
+            w.smoke.draw(ctx, ts);
+            w.fire.draw(ctx, ts);
+        });
+
+        // 7. Быстрые эффекты
+        this.effects.forEach(fx => fx.draw(ctx, ts));
+
+        // 8. Туман войны
         ctx.fillStyle = CONFIG.FOG_COLOR;
         for (let x = 0; x < this.map.width; x++) {
             for (let y = 0; y < this.map.height; y++) {
@@ -787,14 +841,14 @@ class Game {
             }
         }
 
-        // Сетка
+        // 9. Сетка
         ctx.strokeStyle = CONFIG.GRID_COLOR;
         ctx.beginPath();
         for (let x = 0; x <= this.map.width; x++) { ctx.moveTo(x * ts + 0.5, 0); ctx.lineTo(x * ts + 0.5, this.map.height * ts); }
         for (let y = 0; y <= this.map.height; y++) { ctx.moveTo(0, y * ts + 0.5); ctx.lineTo(this.map.width * ts, y * ts + 0.5); }
         ctx.stroke();
 
-        // Выделение
+        // 10. Выделение
         if (this.selectedSoldier) {
             ctx.strokeStyle = '#fff';
             ctx.lineWidth = 2;
@@ -802,7 +856,7 @@ class Game {
             ctx.strokeRect(this.selectedSoldier.x * ts, this.selectedSoldier.y * ts, w, ts);
         }
 
-        // Курсор
+        // 11. Курсор
         const { x, y } = this.hover;
         if (this.map.getTile(x, y)) {
             ctx.strokeStyle = CONFIG.HOVER_COLOR; ctx.lineWidth = 1;

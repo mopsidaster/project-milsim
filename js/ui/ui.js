@@ -3,7 +3,6 @@ const UI = {
     currentMapData: null, distributeIndex: 0, distributeSoldiers: [], _msgTimer: null,
     selectedDistributeSoldier: null, rpgAssigned: false, modalResolver: null,
 
-    // Настройки карты
     selectedSetupMode: 'DM',
     selectedSetupSize: { w: 32, h: 32, label: '32×32', enabled: true },
     selectedSetupTeam: { id: 'small', soldiers: 5, btr: 1, label: '5 солдат + 1 БТР', roles: { COMMANDER: 1, SCOUT: 1, ASSAULT: 2, MEDIC: 1 } },
@@ -12,17 +11,18 @@ const UI = {
         window.currentUI = this;
         this.editor = editor;
         this.screens = {
-            menu:       document.getElementById('screen-menu'),
-            settings:   document.getElementById('screen-settings'),
-            mapSetup:   document.getElementById('screen-map-setup'),
-            maps:       document.getElementById('screen-maps'),
-            editor:     document.getElementById('screen-editor'),
-            teamSelect: document.getElementById('screen-team-select'),
-            distribute: document.getElementById('screen-distribute'),
-            game:       document.getElementById('screen-game')
+            menu:        document.getElementById('screen-menu'),
+            settings:    document.getElementById('screen-settings'),
+            editorMenu:  document.getElementById('screen-editor-menu'),
+            mapSetup:    document.getElementById('screen-map-setup'),
+            maps:        document.getElementById('screen-maps'),
+            editor:      document.getElementById('screen-editor'),
+            teamSelect:  document.getElementById('screen-team-select'),
+            distribute:  document.getElementById('screen-distribute'),
+            game:        document.getElementById('screen-game')
         };
 
-        // --- Инициализация звука ---
+        // --- Аудио ---
         const initAudioOnce = () => {
             if (Assets.musicVolume > 0 && !Assets.currentMenuMusic) {
                 Assets.currentMenuMusic = Assets.playRandomMenuMusic();
@@ -31,7 +31,7 @@ const UI = {
         };
         document.addEventListener('click', initAudioOnce);
 
-        // --- Настройки звука ---
+        // --- Настройки ---
         const volMusic = document.getElementById('vol-music');
         const volSfx = document.getElementById('vol-sfx');
         const volUi = document.getElementById('vol-ui');
@@ -46,75 +46,69 @@ const UI = {
         volSfxVal.textContent = Math.round(Assets.sfxVolume * 100) + '%';
         volUiVal.textContent = Math.round(Assets.uiVolume * 100) + '%';
 
-        volMusic.addEventListener('input', (e) => {
-            Assets.setMusicVolume(parseFloat(e.target.value));
-            volMusicVal.textContent = Math.round(e.target.value * 100) + '%';
-        });
-        volSfx.addEventListener('input', (e) => {
-            Assets.setSfxVolume(parseFloat(e.target.value));
-            volSfxVal.textContent = Math.round(e.target.value * 100) + '%';
-        });
-        volUi.addEventListener('input', (e) => {
-            Assets.setUiVolume(parseFloat(e.target.value));
-            volUiVal.textContent = Math.round(e.target.value * 100) + '%';
-        });
+        volMusic.addEventListener('input', (e) => { Assets.setMusicVolume(parseFloat(e.target.value)); volMusicVal.textContent = Math.round(e.target.value * 100) + '%'; });
+        volSfx.addEventListener('input', (e) => { Assets.setSfxVolume(parseFloat(e.target.value)); volSfxVal.textContent = Math.round(e.target.value * 100) + '%'; });
+        volUi.addEventListener('input', (e) => { Assets.setUiVolume(parseFloat(e.target.value)); volUiVal.textContent = Math.round(e.target.value * 100) + '%'; });
 
-        document.getElementById('btn-skip-track').addEventListener('click', () => {
-            Assets.stopMusic();
-            Assets.currentMenuMusic = Assets.playRandomMenuMusic();
-        });
-
+        document.getElementById('btn-skip-track').addEventListener('click', () => { Assets.stopMusic(); Assets.currentMenuMusic = Assets.playRandomMenuMusic(); });
         document.getElementById('btn-close-settings').addEventListener('click', () => this.showScreen('menu'));
 
         // --- Меню ---
         document.getElementById('btn-new-game').addEventListener('click', () => {
             this.showScreen('maps');
+            document.getElementById('maps-title').textContent = "Выбор карты для игры";
             this.renderMapList(true);
         });
-
-        document.getElementById('btn-editor').addEventListener('click', () => {
-            this.showScreen('mapSetup');
-            this.renderMapSetup();
-        });
-
+        document.getElementById('btn-editor').addEventListener('click', () => this.showScreen('editorMenu'));
         document.getElementById('btn-settings').addEventListener('click', () => this.showScreen('settings'));
 
-        // --- Настройка карты ---
-        document.getElementById('btn-cancel-map-setup').addEventListener('click', () => this.showScreen('menu'));
+        // --- Меню редактора ---
+        document.getElementById('btn-editor-new').addEventListener('click', () => { this.showScreen('mapSetup'); this.renderMapSetup(); });
+        document.getElementById('btn-editor-edit').addEventListener('click', () => {
+            this.showScreen('maps');
+            document.getElementById('maps-title').textContent = "Выбор карты для редактирования";
+            this.renderMapList(false);
+        });
+        document.getElementById('btn-editor-back').addEventListener('click', () => this.showScreen('menu'));
+
+        // --- Параметры новой карты ---
+        document.getElementById('btn-cancel-map-setup').addEventListener('click', () => this.showScreen('editorMenu'));
         document.getElementById('btn-confirm-map-setup').addEventListener('click', () => {
             const name = prompt('Название новой карты:', 'Карта ' + (Storage.listMapNames().length + 1));
             if (!name || Storage.hasMap(name)) return;
-
             const map = new GameMap(this.selectedSetupSize.w, this.selectedSetupSize.h);
             this.openEditor(map, name, this.selectedSetupMode, this.selectedSetupSize, this.selectedSetupTeam);
         });
 
-        // --- Карты ---
-        document.getElementById('btn-create-map').addEventListener('click', () => {
-            const name = prompt('Название новой карты:', 'Карта ' + (Storage.listMapNames().length + 1));
-            if (!name || Storage.hasMap(name)) return;
-            const map = new GameMap();
-            this.openEditor(map, name, 'DM', CONFIG.MAP_SIZES[0], CONFIG.TEAM_SIZES[0]);
-        });
-        document.getElementById('btn-back-to-menu').addEventListener('click', () => this.showScreen('menu'));
+        // --- Список карт ---
+        document.getElementById('btn-create-map').addEventListener('click', () => { this.showScreen('mapSetup'); this.renderMapSetup(); });
+        document.getElementById('btn-back-to-menu').addEventListener('click', () => this.showScreen('editorMenu'));
 
         // --- Редактор ---
         document.getElementById('btn-save-map').addEventListener('click', () => {
             Storage.saveMap(this.editor.mapName, this.editor.map);
-            this.showModal('Успех', 'Карта успешно сохранена!', [{ label: 'ОК' }]);
+            this.showModal('Успех', 'Карта сохранена!', [{ label: 'ОК' }]);
         });
-        document.getElementById('btn-exit-editor').addEventListener('click', () => this.showScreen('menu'));
+        document.getElementById('btn-export-map').addEventListener('click', () => { if (this.editor) Storage.exportMap(this.editor.map); });
 
-        // --- Выбор команды ---
+        const fileInput = document.getElementById('import-map-file');
+        document.getElementById('btn-import-map').addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                Storage.importMap(e.target.files[0], (map) => this.openEditor(map, 'Импорт', 'DM', CONFIG.MAP_SIZES[0], CONFIG.TEAM_SIZES[0]));
+            }
+            fileInput.value = '';
+        });
+        document.getElementById('btn-exit-editor').addEventListener('click', () => this.showScreen('editorMenu'));
+
+        // --- Распределение и игра (Эти обработчики критически важны для зума и выбора) ---
         document.getElementById('btn-team-lazar').addEventListener('click', () => this.startDistribute('LAZAR'));
         document.getElementById('btn-team-cerber').addEventListener('click', () => this.startDistribute('CERBER'));
         document.getElementById('btn-back-from-team').addEventListener('click', () => this.showScreen('maps'));
 
-        // --- Распределение ---
         document.getElementById('btn-finish-distribute').addEventListener('click', () => this.finishDistribute());
         document.getElementById('btn-cancel-distribute').addEventListener('click', () => this.showScreen('menu'));
 
-        // --- Игра ---
         document.getElementById('btn-end-turn').addEventListener('click', () => { if (window.currentGameInstance) window.currentGameInstance.endPlayerTurn(); });
         document.getElementById('btn-reset-camera').addEventListener('click', () => { if (window.currentGameInstance) window.currentGameInstance.resetCamera(); });
 
@@ -146,7 +140,6 @@ const UI = {
     },
 
     renderMapSetup() {
-        // Режим
         const modeBox = document.getElementById('mode-select');
         modeBox.innerHTML = '';
         CONFIG.GAME_MODES.forEach(mode => {
@@ -158,7 +151,6 @@ const UI = {
             modeBox.appendChild(btn);
         });
 
-        // Размер
         const sizeBox = document.getElementById('size-select');
         sizeBox.innerHTML = '';
         CONFIG.MAP_SIZES.forEach(size => {
@@ -170,7 +162,6 @@ const UI = {
             sizeBox.appendChild(btn);
         });
 
-        // Команда
         const teamBox = document.getElementById('team-select');
         teamBox.innerHTML = '';
         CONFIG.TEAM_SIZES.forEach(team => {
@@ -188,7 +179,6 @@ const UI = {
         if (!list) return;
         list.innerHTML = '';
 
-        // 1. Обычные тайлы (без дорог)
         const baseTiles = ['GRASS', 'FOREST', 'HOUSE', 'WATER'];
         baseTiles.forEach(type => {
             const def = TILE_TYPES[type];
@@ -196,15 +186,11 @@ const UI = {
             list.appendChild(btn);
         });
 
-        // 2. Выпадающее меню для дорог
         const roadContainer = document.createElement('div');
         roadContainer.className = 'dropdown-container';
-
         const roadBtn = document.createElement('button');
         roadBtn.className = 'tool-btn dropdown-toggle';
         roadBtn.innerHTML = `<span class="swatch" style="background:#888"></span>Дороги ▾`;
-
-        // По умолчанию выбираем первую дорогу
         let currentRoadType = 'ROAD1';
         this.editor.setTool(currentRoadType);
 
@@ -212,14 +198,13 @@ const UI = {
             e.preventDefault();
             e.stopPropagation();
             const menu = roadContainer.querySelector('.dropdown-menu');
+            document.querySelectorAll('.dropdown-menu').forEach(m => { if(m !== menu) m.classList.remove('show'); });
             menu.classList.toggle('show');
         });
 
         const roadMenu = document.createElement('div');
         roadMenu.className = 'dropdown-menu';
-
-        const roadTypes = ['ROAD1', 'ROAD2', 'ROAD_R1', 'ROAD_R2', 'ROAD_R3', 'ROAD_R4', 'ROAD_C'];
-        roadTypes.forEach(type => {
+        ['ROAD1', 'ROAD2', 'ROAD_R1', 'ROAD_R2', 'ROAD_R3', 'ROAD_R4', 'ROAD_C'].forEach(type => {
             const def = TILE_TYPES[type];
             const item = document.createElement('button');
             item.className = 'tool-btn dropdown-item';
@@ -229,7 +214,6 @@ const UI = {
                 currentRoadType = type;
                 roadBtn.innerHTML = `<span class="swatch" style="background:#888"></span>${def.label} ▾`;
                 roadMenu.classList.remove('show');
-
                 document.querySelectorAll('#tool-list .tool-btn').forEach(b => b.classList.remove('active'));
                 roadBtn.classList.add('active');
                 this.editor.setTool(type);
@@ -241,13 +225,6 @@ const UI = {
         roadContainer.appendChild(roadMenu);
         list.appendChild(roadContainer);
 
-        document.addEventListener('click', (e) => {
-            if (!roadContainer.contains(e.target)) {
-                roadMenu.classList.remove('show');
-            }
-        });
-
-        // 3. Разделитель и юниты
         const hr = document.createElement('hr');
         list.appendChild(hr);
         const label = document.createElement('div');
@@ -256,35 +233,63 @@ const UI = {
         list.appendChild(label);
 
         ['LAZAR', 'CERBER'].forEach(team => {
-            // Солдат
-            ['COMMANDER', 'SCOUT', 'ASSAULT', 'MEDIC'].forEach(role => {
-                const btn = document.createElement('button');
-                btn.className = 'tool-btn';
-                btn.dataset.type = `SOLDIER_${team}_${role}`;
-                btn.textContent = `${CLASSES[role].label} (${TEAMS[team].name})`;
-                btn.addEventListener('click', (e) => {
-                    e.preventDefault();
-                    if (!this.editor) return;
-                    document.querySelectorAll('#tool-list .tool-btn').forEach(b => b.classList.remove('active'));
-                    btn.classList.add('active');
-                    this.editor.setTool(`SOLDIER_${team}_${role}`);
-                });
-                list.appendChild(btn);
+            const teamContainer = document.createElement('div');
+            teamContainer.className = 'dropdown-container';
+
+            const teamBtn = document.createElement('button');
+            teamBtn.className = 'tool-btn dropdown-toggle';
+            teamBtn.innerHTML = `<span class="swatch" style="background:${team==='LAZAR'?'#4af':'#f44'}"></span>Юниты ${TEAMS[team].name} ▾`;
+
+            teamBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const menu = teamContainer.querySelector('.dropdown-menu');
+                document.querySelectorAll('.dropdown-menu').forEach(m => { if(m !== menu) m.classList.remove('show'); });
+                menu.classList.toggle('show');
             });
 
-            // БТР
-            const btnBtr = document.createElement('button');
-            btnBtr.className = 'tool-btn';
-            btnBtr.dataset.type = 'SOLDIER_' + team + '_BTR';
-            btnBtr.textContent = `БТР (${TEAMS[team].name})`;
-            btnBtr.addEventListener('click', (e) => {
-                e.preventDefault();
-                if (!this.editor) return;
-                document.querySelectorAll('#tool-list .tool-btn').forEach(b => b.classList.remove('active'));
-                btnBtr.classList.add('active');
-                this.editor.setTool('SOLDIER_' + team + '_BTR');
+            const teamMenu = document.createElement('div');
+            teamMenu.className = 'dropdown-menu';
+
+            ['COMMANDER', 'SCOUT', 'ASSAULT', 'MEDIC'].forEach(role => {
+                const item = document.createElement('button');
+                item.className = 'tool-btn dropdown-item';
+                item.dataset.type = `SOLDIER_${team}_${role}`;
+                item.textContent = CLASSES[role].label;
+                item.onclick = (e) => {
+                    e.stopPropagation();
+                    teamBtn.innerHTML = `<span class="swatch" style="background:${team==='LAZAR'?'#4af':'#f44'}"></span>${CLASSES[role].label} (${TEAMS[team].name}) ▾`;
+                    teamMenu.classList.remove('show');
+                    document.querySelectorAll('#tool-list .tool-btn').forEach(b => b.classList.remove('active'));
+                    teamBtn.classList.add('active');
+                    this.editor.setTool(`SOLDIER_${team}_${role}`);
+                };
+                teamMenu.appendChild(item);
             });
-            list.appendChild(btnBtr);
+
+            const btrItem = document.createElement('button');
+            btrItem.className = 'tool-btn dropdown-item';
+            btrItem.dataset.type = `SOLDIER_${team}_BTR`;
+            btrItem.textContent = 'БТР';
+            btrItem.onclick = (e) => {
+                e.stopPropagation();
+                teamBtn.innerHTML = `<span class="swatch" style="background:${team==='LAZAR'?'#4af':'#f44'}"></span>БТР (${TEAMS[team].name}) ▾`;
+                teamMenu.classList.remove('show');
+                document.querySelectorAll('#tool-list .tool-btn').forEach(b => b.classList.remove('active'));
+                teamBtn.classList.add('active');
+                this.editor.setTool(`SOLDIER_${team}_BTR`);
+            };
+            teamMenu.appendChild(btrItem);
+
+            teamContainer.appendChild(teamBtn);
+            teamContainer.appendChild(teamMenu);
+            list.appendChild(teamContainer);
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.dropdown-container')) {
+                document.querySelectorAll('.dropdown-menu').forEach(m => m.classList.remove('show'));
+            }
         });
     },
 
@@ -307,12 +312,16 @@ const UI = {
         const list = document.getElementById('map-list');
         list.innerHTML = '';
         const names = Storage.listMapNames();
-        if (names.length === 0) { list.innerHTML = '<div style="padding:20px;text-align:center;color:#666">Нет карт</div>'; return; }
+        if (names.length === 0) {
+            list.innerHTML = '<div style="padding:20px;text-align:center;color:#666">Нет карт</div>';
+            return;
+        }
 
         names.forEach(name => {
             const item = document.createElement('div');
             item.className = 'map-item';
             item.innerHTML = `<span class="map-name">${name}</span>`;
+
             if (forGame) {
                 item.addEventListener('click', () => {
                     const map = Storage.loadMap(name);
@@ -327,16 +336,27 @@ const UI = {
             } else {
                 const actions = document.createElement('div');
                 actions.className = 'map-actions';
+
                 const editBtn = document.createElement('button');
                 editBtn.textContent = 'Изменить';
-                editBtn.onclick = (e) => { e.stopPropagation(); const m = Storage.loadMap(name); if(m) this.openEditor(m, name, 'DM', CONFIG.MAP_SIZES[0], CONFIG.TEAM_SIZES[0]); };
+                editBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    const m = Storage.loadMap(name);
+                    if(m) this.openEditor(m, name, 'DM', CONFIG.MAP_SIZES[0], CONFIG.TEAM_SIZES[0]);
+                };
+
                 const delBtn = document.createElement('button');
                 delBtn.textContent = 'Удалить';
                 delBtn.onclick = async (e) => {
                     e.stopPropagation();
-                    if (await this.showConfirm('Удаление', `Удалить карту «${name}»?`)) { Storage.deleteMap(name); this.renderMapList(false); }
+                    if (await this.showConfirm('Удаление', `Удалить карту «${name}»?`)) {
+                        Storage.deleteMap(name);
+                        this.renderMapList(false);
+                    }
                 };
-                actions.appendChild(editBtn); actions.appendChild(delBtn);
+
+                actions.appendChild(editBtn);
+                actions.appendChild(delBtn);
                 item.appendChild(actions);
             }
             list.appendChild(item);

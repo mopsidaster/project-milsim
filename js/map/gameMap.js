@@ -3,7 +3,7 @@ class GameMap {
         this.width = width;
         this.height = height;
         this.tiles = [];
-        this.soldiers = []; // Здесь храним и пехоту (Soldier), и технику (Vehicle)
+        this.soldiers = [];
 
         for (let x = 0; x < width; x++) {
             this.tiles[x] = [];
@@ -27,7 +27,7 @@ class GameMap {
         this.soldiers.push(entity);
     }
 
-    // Учитываем ширину (для БТР, который занимает 2 клетки)
+    // Учитываем ширину (для БТР)
     getSoldierAt(x, y) {
         return this.soldiers.find(s => {
             if (s.isDead) return false;
@@ -41,44 +41,64 @@ class GameMap {
             width: this.width,
             height: this.height,
             tiles: this.tiles.map(col => col.map(t => t.type)),
-            soldiers: this.soldiers.map(s => ({
-                id: s.id,
-                team: s.team,
-                x: s.x,
-                y: s.y,
-                classType: s.classType,
-                weaponType: s.weaponType,
-                isVehicle: s.isVehicle || false // Сохраняем тип юнита
-            }))
+            soldiers: this.soldiers.map(s => {
+                // Сохраняем все нужные поля, включая isVehicle
+                return {
+                    id: s.id,
+                    team: s.team,
+                    x: s.x,
+                    y: s.y,
+                    classType: s.classType,
+                    weaponType: s.weaponType,
+                    isVehicle: s.isVehicle === true // Явно приводим к boolean
+                };
+            })
         };
     }
 
     static fromJSON(data) {
-        const map = new GameMap(data.width, data.height);
+        // Создаем карту (если данных нет, берем размеры по умолчанию)
+        const w = data.width || CONFIG.MAP_WIDTH;
+        const h = data.height || CONFIG.MAP_HEIGHT;
+        const map = new GameMap(w, h);
 
         // 1. Восстанавливаем тайлы
-        for (let x = 0; x < data.width; x++) {
-            for (let y = 0; y < data.height; y++) {
-                if (data.tiles && data.tiles[x] && data.tiles[x][y]) {
-                    map.tiles[x][y].type = data.tiles[x][y];
+        if (data.tiles && Array.isArray(data.tiles)) {
+            for (let x = 0; x < w; x++) {
+                for (let y = 0; y < h; y++) {
+                    if (data.tiles[x] && data.tiles[x][y] && TILE_TYPES[data.tiles[x][y]]) {
+                        map.tiles[x][y].type = data.tiles[x][y];
+                    }
                 }
             }
         }
 
         // 2. Восстанавливаем юнитов
-        if (data.soldiers) {
+        if (data.soldiers && Array.isArray(data.soldiers)) {
             data.soldiers.forEach(sData => {
-                // Проверка на старый формат (когда не было isVehicle, но был isBtr)
-                const isVehicle = sData.isVehicle || sData.isBtr || false;
+                // Проверка на наличие старых флагов
+                const isVeh = sData.isVehicle === true || sData.isBtr === true;
 
-                if (isVehicle) {
-                    const v = new Vehicle(sData.id, sData.team, sData.x, sData.y);
+                if (isVeh) {
+                    const v = new Vehicle(sData.id || Date.now(), sData.team, sData.x, sData.y);
                     map.addSoldier(v);
                 } else {
-                    const s = new Soldier(sData.id, sData.team, sData.x, sData.y);
-                    // Применяем класс и оружие, если они есть
-                    if (sData.classType) s.applyClass(sData.classType);
-                    if (sData.weaponType) s.applyWeapon(sData.weaponType);
+                    const s = new Soldier(sData.id || Date.now(), sData.team, sData.x, sData.y);
+
+                    // Безопасное применение класса (если класс не найден, ставим ASSAULT)
+                    if (sData.classType && CLASSES[sData.classType]) {
+                        s.applyClass(sData.classType);
+                    } else {
+                        s.applyClass('ASSAULT');
+                    }
+
+                    // Безопасное применение оружия (если не найдено, ставим AK74)
+                    if (sData.weaponType && WEAPONS[sData.weaponType]) {
+                        s.applyWeapon(sData.weaponType);
+                    } else {
+                        s.applyWeapon('AK74');
+                    }
+
                     map.addSoldier(s);
                 }
             });
