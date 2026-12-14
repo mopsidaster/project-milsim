@@ -16,6 +16,35 @@ const wss = new WebSocket.Server({ server });
 const JWT_SECRET = 'MILSIM_SUPER_SECRET_KEY'; // В продакшене поменять!
 const db = new Database('milsim.db');
 
+// --- Онлайн-присутствие ---
+const onlineSockets = new Map();
+
+function isUserOnline(userId) {
+    return onlineSockets.has(Number(userId));
+}
+
+function addOnlineSocket(userId, ws) {
+    const id = Number(userId);
+    if (!onlineSockets.has(id)) onlineSockets.set(id, new Set());
+    onlineSockets.get(id).add(ws);
+}
+
+function removeOnlineSocket(userId, ws) {
+    const id = Number(userId);
+    const sockets = onlineSockets.get(id);
+    if (!sockets) return;
+    sockets.delete(ws);
+    if (sockets.size === 0) onlineSockets.delete(id);
+}
+
+function broadcastPresence() {
+    const users = Array.from(onlineSockets.keys());
+    const payload = JSON.stringify({ type: 'presence', users, count: users.length });
+    wss.clients.forEach(client => {
+        if (client.readyState === WebSocket.OPEN) client.send(payload);
+    });
+}
+
 // --- Инициализация БД ---
 db.exec(`
     CREATE TABLE IF NOT EXISTS users (
@@ -157,13 +186,13 @@ app.put('/api/profile', auth, upload.single('avatar'), (req, res) => {
 app.get('/api/users/search', auth, (req, res) => {
     const { q } = req.query;
     const users = db.prepare('SELECT id, nickname, avatar, favorite_faction FROM users WHERE nickname LIKE ?').all(`%${q}%`);
-    res.json(users);
+    res.json(users.map(u => ({ ...u, online: isUserOnline(u.id) })));
 });
 
 app.get('/api/users/:id', auth, (req, res) => {
     const user = db.prepare('SELECT id, nickname, bio, avatar, favorite_faction FROM users WHERE id = ?').get(req.params.id);
     if (!user) return res.status(404).json({ error: 'Пользователь не найден' });
-    res.json(user);
+    res.json({ ...user, online: isUserOnline(user.id) });
 });
 
 app.post('/api/friends/add', auth, (req, res) => {
@@ -217,7 +246,7 @@ app.get('/api/friends', auth, (req, res) => {
         WHERE f.user_id = ? OR f.friend_id = ?
         ORDER BY f.id DESC
     `).all(req.userId, req.userId, req.userId, req.userId);
-    res.json(friends);
+    res.json(friends.map(f => ({ ...f, online: isUserOnline(f.id) })));
 });
 
 app.post('/api/maps/upload', auth, (req, res) => {
@@ -362,10 +391,17 @@ wss.on('connection', (ws) => {
             if (data.type === 'auth') {
                 try {
                     const decoded = jwt.verify(data.token, JWT_SECRET);
+                    if (ws.userId && ws.userId !== decoded.id) removeOnlineSocket(ws.userId, ws);
                     ws.userId = decoded.id;
+                    addOnlineSocket(ws.userId, ws);
                     ws.send(JSON.stringify({ type: 'auth', ok: true }));
+                    broadcastPresence();
                 } catch (e) {
-                    ws.userId = null;
+                    if (ws.userId) {
+                        removeOnlineSocket(ws.userId, ws);
+                        ws.userId = null;
+                        broadcastPresence();
+                    }
                     ws.send(JSON.stringify({ type: 'auth', ok: false }));
                 }
                 return;
@@ -394,6 +430,14 @@ wss.on('connection', (ws) => {
             }
         } catch (e) {
             console.error('Ошибка чата:', e);
+        }
+    });
+
+    ws.on('close', () => {
+        if (ws.userId) {
+            removeOnlineSocket(ws.userId, ws);
+            ws.userId = null;
+            broadcastPresence();
         }
     });
 });

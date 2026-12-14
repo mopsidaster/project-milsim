@@ -33,7 +33,8 @@ window.addEventListener('load', async () => {
             SOUND_MOSIN: 'assets/sounds/mosin.mp3',
             SOUND_MP5:   'assets/sounds/mp5.mp3',
             SOUND_RPG:   'assets/sounds/rpg.mp3',
-            SOUND_BTR:   'assets/sounds/btr.mp3'
+            SOUND_BTR:   'assets/sounds/btr.mp3',
+            SOUND_UI_CLICK: 'assets/sounds/ui-click.wav'
         });
 
         const menuScreen = document.getElementById('screen-menu');

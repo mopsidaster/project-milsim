@@ -154,6 +154,8 @@ h3 { font-size: 14px; letter-spacing: 2px; color: #9f9; margin-bottom: 10px; }
 
 /* Друзья */
 .friend-search { display: flex; gap: 10px; margin-bottom: 15px; }
+#friend-search-results { max-height: 35vh; overflow-y: auto; margin-bottom: 8px; padding-right: 4px; }
+#friend-search-results h3 { margin: 6px 0; }
 #friend-search-input { flex-grow: 1; padding: 8px; background: #222; border: 1px solid #444; color: #fff; border-radius: 4px; }
 .friend-item { display: flex; align-items: center; gap: 15px; padding: 10px; background: rgba(34, 34, 34, 0.8); border-radius: 4px; margin-bottom: 8px; animation: slideUp 0.2s ease-out; }
 .friend-avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: #333; }
@@ -290,3 +292,26 @@ h3 { font-size: 14px; letter-spacing: 2px; color: #9f9; margin-bottom: 10px; }
 .dm-msg { max-width: 80%; padding: 7px 10px; background: rgba(34, 34, 34, 0.85); border: 1px solid #333; border-radius: 6px; font-size: 13px; word-wrap: break-word; }
 .dm-msg.own { align-self: flex-end; background: #1c2a1c; border-color: #3a5a3a; }
 .dm-msg .dm-msg-time { display: block; margin-top: 2px; font-size: 10px; color: #888; text-align: right; }
+
+/* Кастомные курсоры в стиле игры */
+body { cursor: url('../assets/cursors/cursor.png') 3 2, default; }
+button,
+.menu-btn,
+.action-btn,
+.tool-btn,
+.community-tab,
+.soldier-card,
+.map-item,
+.map-card,
+.chat-msg strong,
+.friend-name,
+#dm-conversations .friend-item,
+#global-profile-btn,
+select,
+input[type="range"] { cursor: url('../assets/cursors/cursor-pointer.png') 3 2, pointer; }
+button:disabled { cursor: not-allowed; }
+input[type="text"],
+input[type="password"],
+textarea { cursor: text; }
+#game-canvas,
+#editor-canvas { cursor: url('../assets/cursors/cursor-crosshair.png') 16 16, crosshair; }

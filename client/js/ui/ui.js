@@ -2,6 +2,10 @@ const UI = {
     screens: {}, editor: null, currentMapName: null, currentPlayerTeam: null,
     currentMapData: null, distributeIndex: 0, distributeSoldiers: [], _msgTimer: null,
     currentDmUserId: null, currentDmUser: null,
+    currentScreen: null, _profileReturnScreen: 'menu',
+    onlineUsers: new Set(), onlineCount: 0, onlinePresenceReceived: false,
+    currentProfileUserId: null, currentProfileOnline: false,
+    _friendSearchRequestId: 0, _friendSearchTimer: null,
     selectedDistributeSoldier: null, rpgAssigned: false, modalResolver: null,
     selectedSetupMode: 'DM',
     selectedSetupSize: { w: 32, h: 32, label: '32×32', enabled: true },
@@ -57,6 +61,16 @@ const UI = {
         };
         document.addEventListener('click', initAudioOnce);
 
+        // --- Звук кликов интерфейса ---
+        const clickSoundSelector = 'button, .menu-btn, .action-btn, .tool-btn, .community-tab, .soldier-card, .map-item, .chat-msg strong, .friend-name, #dm-conversations .friend-item, #global-profile-btn';
+        document.addEventListener('click', (e) => {
+            const target = e.target && e.target.closest ? e.target.closest(clickSoundSelector) : null;
+            if (!target || target.disabled) return;
+            if (target.matches('.map-item') && target.querySelector('.map-actions') && !e.target.closest('.map-actions')) return;
+            if (Assets.uiVolume <= 0) return;
+            Assets.playUiSound('SOUND_UI_CLICK', 1);
+        });
+
         // --- Настройки ---
         const volMusic = document.getElementById('vol-music');
         const volSfx = document.getElementById('vol-sfx');
@@ -111,7 +125,7 @@ const UI = {
         if(btnCommunityBack) btnCommunityBack.addEventListener('click', () => this.showScreen('menu'));
 
         const btnCloseProfile = document.getElementById('btn-close-profile');
-        if(btnCloseProfile) btnCloseProfile.addEventListener('click', () => this.showScreen('menu'));
+        if(btnCloseProfile) btnCloseProfile.addEventListener('click', () => this.showScreen(this._profileReturnScreen || 'menu'));
 
         const btnChangeAvatar = document.getElementById('btn-change-avatar');
         if(btnChangeAvatar) btnChangeAvatar.addEventListener('click', () => {
@@ -200,36 +214,24 @@ const UI = {
             });
         }
 
-        // --- Друзья ---
+        // --- Друзья / поиск игроков ---
         const friendSearchBtn = document.getElementById('friend-search-btn');
-        if(friendSearchBtn) {
-            friendSearchBtn.addEventListener('click', async () => {
-                const qInput = document.getElementById('friend-search-input');
-                const q = qInput ? qInput.value.trim() : '';
-                if (!q) return;
-                try {
-                    const users = await API.searchUsers(q);
-                    const list = document.getElementById('friends-list');
-                    if(list) {
-                        list.innerHTML = '<h3>Результаты поиска:</h3>';
-                        users.forEach(u => {
-                            if (u.id === API.user.id) return;
-                            const el = document.createElement('div');
-                            el.className = 'friend-item';
-                            // ИСПРАВЛЕНО: Используем def-av.png
-                            const avatarUrl = (u.avatar && u.avatar !== 'default.png') ? `http://${window.location.hostname}:3000/uploads/${u.avatar}` : 'assets/def-av.png';
-                            el.innerHTML = `
-                                <img src="${avatarUrl}" class="friend-avatar">
-                                <span style="flex-grow:1">${u.nickname}</span>
-                                <span style="display:flex; gap:6px;">
-                                    <button class="menu-btn secondary" style="padding: 4px 8px; font-size:12px; width:auto;" onclick="window.currentUI.addFriend(${u.id})">В друзья</button>
-                                    <button class="menu-btn secondary" style="padding: 4px 8px; font-size:12px; width:auto;" onclick="window.currentUI.openDirectMessage(${u.id})">Написать</button>
-                                </span>
-                            `;
-                            list.appendChild(el);
-                        });
-                    }
-                } catch (e) { alert(e.message); }
+        const friendSearchInput = document.getElementById('friend-search-input');
+        const runFriendSearch = () => {
+            const q = friendSearchInput ? friendSearchInput.value.trim() : '';
+            this.loadPlayersList(q);
+        };
+        if(friendSearchBtn) friendSearchBtn.addEventListener('click', runFriendSearch);
+        if(friendSearchInput) {
+            friendSearchInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    runFriendSearch();
+                }
+            });
+            friendSearchInput.addEventListener('input', () => {
+                clearTimeout(this._friendSearchTimer);
+                this._friendSearchTimer = setTimeout(runFriendSearch, 300);
             });
         }
 
@@ -363,6 +365,8 @@ const UI = {
                     this.appendChatMessage(data.nickname, data.message, data.timestamp, data.avatar);
                 } else if (data.type === 'dm') {
                     this.handleIncomingDirectMessage(data.message);
+                } else if (data.type === 'presence') {
+                    this.updateOnlinePresence(data.users || [], data.count);
                 }
             });
         }
@@ -383,6 +387,25 @@ const UI = {
         } else {
             if(btn) btn.style.display = 'none';
         }
+    },
+
+    updateOnlinePresence(users, count) {
+        this.onlineUsers = new Set((users || []).map(Number));
+        this.onlineCount = typeof count === 'number' ? count : this.onlineUsers.size;
+        this.onlinePresenceReceived = true;
+        const counter = document.getElementById('online-count');
+        if (counter) counter.textContent = `Онлайн: ${this.onlineCount}`;
+        this.updateProfileOnlineStatus();
+    },
+
+    updateProfileOnlineStatus() {
+        const el = document.getElementById('profile-online-status');
+        if (!el || !this.currentProfileUserId) return;
+        const online = this.onlinePresenceReceived
+            ? this.onlineUsers.has(Number(this.currentProfileUserId))
+            : this.currentProfileOnline;
+        el.textContent = online ? '● В сети' : '● Не в сети';
+        el.style.color = online ? '#9f9' : '#888';
     },
 
     showAuthScreen() {
@@ -471,6 +494,7 @@ const UI = {
     async showProfileScreen(user = null) {
         const targetUser = user || API.user;
         if (!targetUser) return;
+        if (this.currentScreen && this.currentScreen !== 'profile') this._profileReturnScreen = this.currentScreen;
         this.showScreen('profile');
 
         const titleEl = document.getElementById('profile-title');
@@ -510,6 +534,9 @@ const UI = {
 
         if (bioEl) bioEl.readOnly = !isOwner;
         if (factionEl) factionEl.disabled = !isOwner;
+        this.currentProfileUserId = targetUser.id;
+        this.currentProfileOnline = !!targetUser.online;
+        this.updateProfileOnlineStatus();
     },
 
     switchCommunityTab(tabName) {
@@ -519,7 +546,11 @@ const UI = {
         document.querySelectorAll('.community-tab-content').forEach(c => c.classList.remove('active'));
         const content = document.getElementById(`community-tab-${tabName}`);
         if (content) content.classList.add('active');
-        if (tabName === 'friends') this.loadFriends();
+        if (tabName === 'friends') {
+            this.loadFriends();
+            const input = document.getElementById('friend-search-input');
+            this.loadPlayersList(input ? input.value.trim() : '');
+        }
         if (tabName === 'maps') this.loadCommunityMaps();
         if (tabName === 'messages') this.loadConversations();
     },
@@ -564,6 +595,60 @@ const UI = {
             }
             this.showProfileScreen(fullUser);
         } catch (e) { console.error(e); }
+    },
+
+    async showUserProfileById(userId) {
+        try {
+            const user = await API.getUser(userId);
+            this.showProfileScreen(user);
+        } catch (e) {
+            alert('Не удалось открыть профиль: ' + e.message);
+        }
+    },
+
+    async loadPlayersList(query = '') {
+        const results = document.getElementById('friend-search-results');
+        if (!results) return;
+        if (!API.user) {
+            results.innerHTML = '';
+            return;
+        }
+        const requestId = ++this._friendSearchRequestId;
+        results.innerHTML = '<div style="color:#888; padding:10px;">Загрузка...</div>';
+        try {
+            const users = await API.searchUsers(query);
+            if (requestId !== this._friendSearchRequestId) return;
+            const filtered = users.filter(u => u.id !== API.user.id);
+            results.innerHTML = `<h3>${query ? 'Результаты поиска:' : 'Все игроки:'}</h3>`;
+            if (!filtered.length) {
+                results.innerHTML += '<div style="color:#666; padding:10px;">Игроки не найдены</div>';
+                return;
+            }
+            filtered.forEach(u => {
+                const el = document.createElement('div');
+                el.className = 'friend-item';
+                const avatarUrl = (u.avatar && u.avatar !== 'default.png')
+                    ? `http://${window.location.hostname}:3000/uploads/${u.avatar}`
+                    : 'assets/def-av.png';
+                el.innerHTML = `
+                    <img src="${avatarUrl}" class="friend-avatar">
+                    <span class="friend-name" style="flex-grow:1; min-width:0; color:#ddd; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${this.escapeHtml(u.nickname)}</span>
+                    <span style="display:flex; gap:6px; flex-shrink:0;">
+                        <button class="menu-btn secondary" data-action="profile" style="padding: 4px 8px; font-size:12px; width:auto;">Профиль</button>
+                        <button class="menu-btn secondary" data-action="add" style="padding: 4px 8px; font-size:12px; width:auto;">В друзья</button>
+                        <button class="menu-btn secondary" data-action="dm" style="padding: 4px 8px; font-size:12px; width:auto;">Написать</button>
+                    </span>
+                `;
+                el.querySelector('.friend-name').addEventListener('click', () => this.showUserProfileById(u.id));
+                el.querySelector('[data-action="profile"]').addEventListener('click', () => this.showUserProfileById(u.id));
+                el.querySelector('[data-action="add"]').addEventListener('click', () => this.addFriend(u.id));
+                el.querySelector('[data-action="dm"]').addEventListener('click', () => this.openDirectMessage(u.id));
+                results.appendChild(el);
+            });
+        } catch (e) {
+            if (requestId !== this._friendSearchRequestId) return;
+            results.innerHTML = `<div style="color:#f44">Ошибка: ${this.escapeHtml(e.message)}</div>`;
+        }
     },
 
     async loadFriends() {
@@ -854,6 +939,7 @@ const UI = {
                 el.innerHTML = `
                     <div style="font-weight:bold; color:#9f9; font-size:16px;">${m.name}</div>
                     <div style="font-size:12px; color:#aaa; margin: 5px 0;">Автор: ${m.author} | Рейтинг: ${m.avg_rating ? m.avg_rating.toFixed(1) : 'Нет'}★</div>
+                    ${m.description ? `<div style="font-size:13px; color:#ccc; margin: 8px 0; line-height:1.4; white-space:pre-wrap;">${this.escapeHtml(m.description)}</div>` : ''}
                     <button class="menu-btn secondary" style="margin-top:5px; font-size:12px; padding: 4px 10px;" onclick="window.currentUI.downloadCommunityMap(${m.id})">Скачать и играть</button>
                     <button class="menu-btn secondary review-btn" onclick="window.currentUI.showMapReviews(${m.id})">Отзывы</button>
                 `;
@@ -1410,5 +1496,6 @@ const UI = {
             if (s) s.classList.remove('active');
         });
         if (this.screens[key]) this.screens[key].classList.add('active');
+        this.currentScreen = key;
     }
 };
