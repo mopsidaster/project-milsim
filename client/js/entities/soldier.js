@@ -21,6 +21,8 @@ class Soldier {
         this.binocularUses = 0;
         this.revealedTurn = -1;
         this.isDead = false;
+        this.moraleActive = false;
+        this.inTrench = false;
         this.movePointsLeft = CONFIG.MOVE_POINTS;
         this.shotsLeft = CONFIG.SHOTS_PER_TURN;
         this.roadBonusUsed = false;
@@ -39,6 +41,8 @@ class Soldier {
         this.maxArmor = this.baseMaxArmor;
         this.hp = this.maxHp;
         this.armor = this.maxArmor;
+        this.moraleActive = false;
+        this.inTrench = false;
 
         if (classType === 'MEDIC') this.hasMedicCharge = true;
         if (classType === 'SCOUT') this.binocularUses = CONFIG.BINOCULAR_USES;
@@ -48,23 +52,37 @@ class Soldier {
         this.weaponType = weaponType;
     }
 
-    // Применяет бонус морали (вызывается из Game при наличии командира)
-    applyMorale(active) {
-        if (this.classType === 'COMMANDER') return; // Командир сам не получает бонус
-        const bonusHp = active ? MORALE_BONUS.hp : 0;
-        const bonusArmor = active ? MORALE_BONUS.armor : 0;
-
-        const newMaxHp = this.baseMaxHp + bonusHp;
-        const newMaxArmor = this.baseMaxArmor + bonusArmor;
-
-        // Корректируем текущее HP, чтобы не превышало новый максимум
-        const hpDiff = newMaxHp - this.maxHp;
-        const armorDiff = newMaxArmor - this.maxArmor;
+    // Пересчитывает максимумы и текущие HP/броню с учётом всех действующих бонусов
+    _recalculateStats() {
+        const moraleHp = this.moraleActive ? MORALE_BONUS.hp : 0;
+        const moraleArmor = this.moraleActive ? MORALE_BONUS.armor : 0;
+        const trenchHp = this.inTrench ? TRENCH_BONUS.hp : 0;
+        const trenchArmor = this.inTrench ? TRENCH_BONUS.armor : 0;
+        const newMaxHp = this.baseMaxHp + moraleHp + trenchHp;
+        const newMaxArmor = this.baseMaxArmor + moraleArmor + trenchArmor;
+        const hpGain = Math.max(0, newMaxHp - this.maxHp);
+        const armorGain = Math.max(0, newMaxArmor - this.maxArmor);
 
         this.maxHp = newMaxHp;
         this.maxArmor = newMaxArmor;
-        this.hp = Math.min(this.maxHp, Math.max(1, this.hp + (active ? hpDiff : 0)));
-        this.armor = Math.min(this.maxArmor, Math.max(0, this.armor + (active ? armorDiff : 0)));
+        this.hp = Math.min(this.maxHp, Math.max(1, this.hp + hpGain));
+        this.armor = Math.min(this.maxArmor, Math.max(0, this.armor + armorGain));
+    }
+
+    // Бонус морали от командира (вызывается из Game)
+    applyMorale(active) {
+        const next = !!active && this.classType !== 'COMMANDER';
+        if (this.moraleActive === next) return;
+        this.moraleActive = next;
+        this._recalculateStats();
+    }
+
+    // Бонусы нахождения в окопе: +2 HP, +2 броня
+    setInTrench(active) {
+        const next = !!active;
+        if (this.inTrench === next) return;
+        this.inTrench = next;
+        this._recalculateStats();
     }
 
     takeDamage(hpDmg, armorDmg) {

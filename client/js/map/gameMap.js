@@ -4,6 +4,8 @@ class GameMap {
         this.height = height;
         this.tiles = [];
         this.soldiers = [];
+        this.mode = CONFIG.DEFAULT_MODE;
+        this.teamSize = CONFIG.DEFAULT_TEAM_SIZE;
 
         for (let x = 0; x < width; x++) {
             this.tiles[x] = [];
@@ -18,9 +20,12 @@ class GameMap {
         return this.tiles[x][y];
     }
 
-    setType(x, y, type) {
+    setType(x, y, type, variant = null) {
         const tile = this.getTile(x, y);
-        if (tile) tile.type = type;
+        if (tile) {
+            tile.type = type;
+            tile.variant = variant;
+        }
     }
 
     addSoldier(entity) {
@@ -36,11 +41,43 @@ class GameMap {
         });
     }
 
+    getTrenchMask(x, y) {
+        let mask = 0;
+        const connects = (tx, ty, oppositeBit) => {
+            const tile = this.getTile(tx, ty);
+            if (!tile || tile.type !== 'TRENCH') return false;
+            return tile.variant == null || (tile.variant & oppositeBit) !== 0;
+        };
+        if (connects(x, y - 1, 4)) mask |= 1;
+        if (connects(x + 1, y, 8)) mask |= 2;
+        if (connects(x, y + 1, 1)) mask |= 4;
+        if (connects(x - 1, y, 2)) mask |= 8;
+        return mask;
+    }
+
+    getRoadMask(x, y) {
+        let mask = 0;
+        const connects = (tx, ty, oppositeBit) => {
+            const tile = this.getTile(tx, ty);
+            if (!tile || typeof tile.type !== 'string' || !tile.type.startsWith('ROAD')) return false;
+            return tile.variant == null || (tile.variant & oppositeBit) !== 0;
+        };
+        if (connects(x, y - 1, 4)) mask |= 1;
+        if (connects(x + 1, y, 8)) mask |= 2;
+        if (connects(x, y + 1, 1)) mask |= 4;
+        if (connects(x - 1, y, 2)) mask |= 8;
+        return mask;
+    }
+
     toJSON() {
         return {
             width: this.width,
             height: this.height,
-            tiles: this.tiles.map(col => col.map(t => t.type)),
+            mode: this.mode,
+            teamSize: this.teamSize,
+            tiles: this.tiles.map(col => col.map(t => (
+                t.variant == null ? t.type : { type: t.type, variant: t.variant }
+            ))),
             soldiers: this.soldiers.map(s => {
                 // Сохраняем все нужные поля, включая isVehicle
                 return {
@@ -62,12 +99,32 @@ class GameMap {
         const h = data.height || CONFIG.MAP_HEIGHT;
         const map = new GameMap(w, h);
 
+        // Условия карты (режим и размер команды)
+        map.mode = CONFIG.GAME_MODES.some(m => m.id === data.mode) ? data.mode : CONFIG.DEFAULT_MODE;
+        let teamSize = CONFIG.TEAM_SIZES.some(t => t.id === data.teamSize)
+            ? data.teamSize
+            : (w >= 64 ? 'medium' : CONFIG.DEFAULT_TEAM_SIZE);
+        const teamSizeObj = CONFIG.TEAM_SIZES.find(t => t.id === teamSize);
+        if (w >= 64 && teamSizeObj && teamSizeObj.soldiers < 8) teamSize = 'medium';
+        map.teamSize = teamSize;
+
         // 1. Восстанавливаем тайлы
         if (data.tiles && Array.isArray(data.tiles)) {
             for (let x = 0; x < w; x++) {
                 for (let y = 0; y < h; y++) {
-                    if (data.tiles[x] && data.tiles[x][y] && TILE_TYPES[data.tiles[x][y]]) {
-                        map.tiles[x][y].type = data.tiles[x][y];
+                    const cell = data.tiles[x] && data.tiles[x][y];
+                    if (!cell) continue;
+                    let type = cell;
+                    let variant = null;
+                    if (typeof cell === 'object') {
+                        type = cell.type;
+                        variant = Number.isInteger(cell.variant) && cell.variant >= 0 && cell.variant <= 15
+                            ? cell.variant
+                            : null;
+                    }
+                    if (TILE_TYPES[type]) {
+                        map.tiles[x][y].type = type;
+                        map.tiles[x][y].variant = variant;
                     }
                 }
             }

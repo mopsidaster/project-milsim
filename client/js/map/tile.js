@@ -3,6 +3,7 @@ class Tile {
         this.x = x;
         this.y = y;
         this.type = type;
+        this.variant = null;
     }
     get color() { return TILE_TYPES[this.type].color; }
     get passable() { return TILE_TYPES[this.type].passable; }

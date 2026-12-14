@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MILSIM v0.1.3</title>
+    <title>MILSIM v0.1.4</title>
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body class="bg-parallax">
@@ -96,6 +96,7 @@
             </div>
             <!-- Карты -->
             <div id="community-tab-maps" class="community-tab-content">
+                <div id="community-map-filters" class="map-filters"></div>
                 <div id="community-maps-list"></div>
             </div>
         </div>
@@ -172,6 +173,18 @@
         <div id="editor-sidebar">
             <h3>Инструменты</h3>
             <div id="tool-list"></div>
+            <div class="editor-zoom-row">
+                <button id="btn-zoom-out" class="menu-btn secondary" type="button" title="Уменьшить масштаб">−</button>
+                <span id="editor-zoom-value">100%</span>
+                <button id="btn-zoom-in" class="menu-btn secondary" type="button" title="Увеличить масштаб">+</button>
+            </div>
+            <button id="btn-zoom-reset" class="menu-btn secondary" type="button" style="font-size:12px; padding:5px 8px;">Сбросить масштаб</button>
+            <div style="font-size:11px; color:#777; text-align:center;">Колесо — масштаб · СКМ — панорама</div>
+            <label class="auto-tiling-toggle" title="Выключите, чтобы вручную выбирать форму дороги или окопа"><input type="checkbox" id="editor-auto-tiling" checked> Авто-тайлинг</label>
+            <div id="editor-manual-variants" class="manual-variants" style="display:none;">
+                <div class="manual-variants-title">Форма тайла:</div>
+                <div id="editor-manual-variant-grid" class="manual-variant-grid"></div>
+            </div>
             <hr>
             <button id="btn-save-map" class="menu-btn">Сохранить локально</button>
             <button id="btn-publish-map" class="menu-btn" style="background: #1c2a1c; border-color: #9f9; color: #9f9;">Опубликовать в Сообществе</button>
@@ -190,6 +203,14 @@
 <!-- ================= ЭКРАН ВЫБОРА КОМАНДЫ ================= -->
 <div id="screen-team-select" class="screen">
     <h2>Выберите команду</h2>
+    <div style="width: 620px; max-width: 92vw; margin-bottom: 18px;">
+        <h3>Режим матча</h3>
+        <div id="play-mode-select" class="select-row" style="margin-top: 8px;">
+            <button id="btn-play-mode-dm" class="menu-btn active">Дезматч</button>
+            <button id="btn-play-mode-rtt" class="menu-btn">RTT (экспериментальный)</button>
+        </div>
+        <div id="play-mode-note" style="font-size: 12px; color: #888; margin-top: 8px; text-align: center;">Обычный пошаговый дезматч.</div>
+    </div>
     <div class="menu-buttons">
         <button id="btn-team-lazar" class="menu-btn" style="border-color:#4af;color:#4af">Lazar</button>
         <button id="btn-team-cerber" class="menu-btn" style="border-color:#f44;color:#f44">Cerber</button>
@@ -221,12 +242,14 @@
             <div id="game-sidebar">
                 <h3>Информация</h3>
                 <div id="soldier-info"><div class="info-empty">Выберите юнита</div></div>
-                <h3>Действия</h3>
+                <h3 id="game-actions-title">Действия</h3>
                 <div id="action-buttons">
                     <button class="action-btn" data-action="MOVE">Движение</button>
                     <button class="action-btn" data-action="SHOOT">Атака</button>
                     <button class="action-btn" data-action="HEAL" id="btn-action-heal" style="display:none">Лечить</button>
                     <button class="action-btn" data-action="BINOCULAR" id="btn-action-binoc" style="display:none">Бинокль</button>
+                    <button class="action-btn" data-action="DIG" id="btn-action-dig" style="display:none" title="Выкопать окоп (3 очка передвижения)">Копать окоп</button>
+                    <button class="action-btn" data-action="BUILD_TOWER" id="btn-action-tower" style="display:none" title="Построить разведвышку: рядом нужны командир и ещё один солдат">Построить вышку</button>
                     <button class="action-btn" data-action="ENTER" id="btn-action-enter" style="display:none">Посадка</button>
                     <button class="action-btn" data-action="EXIT" id="btn-action-exit" style="display:none">Высадка</button>
                 </div>
@@ -234,6 +257,12 @@
                 <button id="btn-end-turn" class="menu-btn">Передать ход</button>
                 <button id="btn-reset-camera" class="menu-btn secondary" style="font-size: 12px; padding: 6px;">Сбросить камеру</button>
                 <button id="btn-quit-game" class="menu-btn secondary">Сдаться</button>
+                <div id="rtt-hint" style="display:none; font-size:12px; color:#9f9; text-align:center; line-height:1.5; margin-top:4px;">
+                    RTT: реальное время<br>
+                    ЛКМ — выбор / рамка<br>
+                    ПКМ — идти или атаковать<br>
+                    WASD / СКМ — камера
+                </div>
                 <div id="turn-info" style="font-size: 12px; color: #888; text-align: center; margin-top: 10px; min-height: 30px;">Ход 1 • Ваш ход</div>
             </div>
             <div id="console-log"></div>
@@ -273,6 +302,7 @@
 <script src="js/map/gameMap.js"></script>
 <script src="js/entities/soldier.js"></script>
 <script src="js/entities/vehicle.js"></script>
+<script src="js/entities/tower.js"></script>
 <script src="js/entities/particles.js"></script>
 <script src="js/scenes/editor.js"></script>
 <script src="js/scenes/game.js"></script>

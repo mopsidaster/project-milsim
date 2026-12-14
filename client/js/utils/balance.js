@@ -35,7 +35,7 @@ function printBalanceSheet() {
             "Урон Броне": val.armorDmg,
             "Дистанция": val.range + " кл.",
             "Выстрелов": val.shots,
-            "Особенность": val.isRPG ? "Урон по области R=4" : val.name === 'Винтовка Мосина' ? "Штраф вблизи" : "—"
+            "Особенность": val.isRPG ? "Урон по квадрату 3×3" : val.name === 'Винтовка Мосина' ? "Штраф вблизи" : "—"
         };
     });
     console.table(weaponsData);

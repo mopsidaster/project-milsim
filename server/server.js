@@ -258,12 +258,32 @@ app.post('/api/maps/upload', auth, (req, res) => {
 
 app.get('/api/maps', auth, (req, res) => {
     const maps = db.prepare(`
-        SELECT m.id, m.name, m.description, m.created_at, u.nickname as author,
+        SELECT m.id, m.name, m.description, m.created_at, m.data, u.nickname as author,
                (SELECT AVG(rating) FROM map_reviews WHERE map_id = m.id) as avg_rating
         FROM community_maps m
         JOIN users u ON m.author_id = u.id
     `).all();
-    res.json(maps);
+    res.json(maps.map(row => {
+        let parsed = {};
+        try { parsed = JSON.parse(row.data || '{}'); } catch (e) { parsed = {}; }
+        const width = Number(parsed.width) || 0;
+        const height = Number(parsed.height) || 0;
+        const mode = parsed.mode || 'DM';
+        let teamSize = parsed.teamSize || (width >= 64 ? 'medium' : 'small');
+        if (width >= 64 && teamSize === 'small') teamSize = 'medium';
+        return {
+            id: row.id,
+            name: row.name,
+            description: row.description,
+            created_at: row.created_at,
+            author: row.author,
+            avg_rating: row.avg_rating,
+            mode,
+            width,
+            height,
+            teamSize
+        };
+    }));
 });
 
 app.get('/api/maps/:id', auth, (req, res) => {

@@ -166,6 +166,13 @@ h3 { font-size: 14px; letter-spacing: 2px; color: #9f9; margin-bottom: 10px; }
     cursor: pointer; transition: all 0.2s; animation: slideUp 0.2s ease-out;
 }
 .map-card:hover { border-color: #9f9; background: #2a2a2a; transform: scale(1.01); }
+.map-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.map-filters:empty { display: none; }
+.map-filters .menu-btn.active { border-color: #9f9; color: #9f9; background: #1c2a1c; }
+.map-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 7px 0; }
+.map-tag { padding: 2px 7px; border: 1px solid #3a5a3a; border-radius: 3px; background: #1c2a1c; color: #9f9; font-size: 11px; }
+.map-tag--mode { border-color: #665a33; background: #2a2a1a; color: #ff9; }
+.map-conditions { margin: 5px 0; color: #999; font-size: 11px; line-height: 1.5; }
 
 /* Профиль */
 .profile-card {
@@ -203,6 +210,7 @@ h3 { font-size: 14px; letter-spacing: 2px; color: #9f9; margin-bottom: 10px; }
 .tool-btn.active { border-color: #9f9; color: #9f9; background: #1c2a1c; }
 .tool-btn .swatch { width: 18px; height: 18px; border-radius: 3px; border: 1px solid #444; flex-shrink: 0; }
 #editor-canvas-wrap { position: relative; }
+#editor-canvas-wrap { max-width: calc(100vw - 280px); max-height: calc(100vh - 120px); overflow: auto; }
 
 /* ---------- Выпадающее меню ---------- */
 .dropdown-container { position: relative; width: 100%; margin-bottom: 4px; }
@@ -315,3 +323,30 @@ input[type="password"],
 textarea { cursor: text; }
 #game-canvas,
 #editor-canvas { cursor: url('../assets/cursors/cursor-crosshair.png') 16 16, crosshair; }
+
+/* Большие карты (64×64) не должны обрезаться экраном */
+#screen-editor.active,
+#screen-game.active { overflow: auto; }
+
+/* Сайдбар матча: кнопки не сжимаются и не накладываются друг на друга */
+#game-sidebar { min-height: 0; }
+#game-sidebar > * { flex-shrink: 0; }
+#action-buttons { flex-shrink: 0; }
+.action-btn { flex-shrink: 0; }
+
+/* Редактор: масштаб и ручные тайлы */
+.editor-zoom-row { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.editor-zoom-row .menu-btn { width: auto; padding: 4px 9px; font-size: 15px; }
+#editor-zoom-value { min-width: 44px; color: #9f9; font-size: 12px; text-align: center; }
+.auto-tiling-toggle { display: flex; align-items: center; gap: 8px; color: #9f9; font-size: 13px; cursor: pointer; user-select: none; }
+.auto-tiling-toggle input { accent-color: #9f9; cursor: pointer; }
+.manual-variants-title { margin: 4px 0; color: #888; font-size: 12px; }
+.manual-variant-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.manual-variant-btn { display: flex; align-items: center; justify-content: center; padding: 2px; background: #111; border: 1px solid #333; border-radius: 3px; cursor: pointer; }
+.manual-variant-btn:hover { border-color: #666; }
+.manual-variant-btn.active { border-color: #9f9; box-shadow: 0 0 0 1px rgba(153, 255, 153, 0.25); }
+.manual-variant-btn img { width: 28px; height: 28px; image-rendering: pixelated; }
+
+/* Элементы панели редактора не должны сжиматься по вертикали */
+#editor-sidebar { max-height: calc(100vh - 90px); flex-shrink: 0; }
+#editor-sidebar > * { flex-shrink: 0; }

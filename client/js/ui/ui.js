@@ -6,10 +6,12 @@ const UI = {
     onlineUsers: new Set(), onlineCount: 0, onlinePresenceReceived: false,
     currentProfileUserId: null, currentProfileOnline: false,
     _friendSearchRequestId: 0, _friendSearchTimer: null,
-    selectedDistributeSoldier: null, rpgAssigned: false, modalResolver: null,
+    currentTeamSize: null, communityMaps: [], communityMapFilter: 'ALL',
+    selectedDistributeSoldier: null, modalResolver: null,
     selectedSetupMode: 'DM',
-    selectedSetupSize: { w: 32, h: 32, label: '32×32', enabled: true },
-    selectedSetupTeam: { id: 'small', soldiers: 5, btr: 1, label: '5 солдат + 1 БТР', roles: { COMMANDER: 1, SCOUT: 1, ASSAULT: 2, MEDIC: 1 } },
+    selectedSetupSize: CONFIG.MAP_SIZES[0],
+    selectedSetupTeam: CONFIG.TEAM_SIZES[0],
+    selectedPlayMode: 'DM',
 
     escapeHtml(value) {
         return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
@@ -17,9 +19,83 @@ const UI = {
         }[ch]));
     },
 
+    _isMapSizeAvailable(size, team) {
+        if (!size || !size.enabled) return false;
+        return !size.minSoldiers || (team && team.soldiers >= size.minSoldiers);
+    },
+
+    _getMapSizeMeta(map) {
+        return CONFIG.MAP_SIZES.find(s => s.w === map.width && s.h === map.height) || CONFIG.MAP_SIZES[0];
+    },
+
+    _getMapTeamSizeMeta(map) {
+        let id = map.teamSize || (map.width >= 64 ? 'medium' : CONFIG.DEFAULT_TEAM_SIZE);
+        let team = CONFIG.TEAM_SIZES.find(t => t.id === id) || null;
+        if (map.width >= 64 && team && team.soldiers < 8) {
+            team = CONFIG.TEAM_SIZES.find(t => t.soldiers >= 8) || team;
+        }
+        return team;
+    },
+
+    renderPlayModeSelection() {
+        const dmBtn = document.getElementById('btn-play-mode-dm');
+        const rttBtn = document.getElementById('btn-play-mode-rtt');
+        const note = document.getElementById('play-mode-note');
+        if (dmBtn) dmBtn.classList.toggle('active', this.selectedPlayMode === 'DM');
+        if (rttBtn) rttBtn.classList.toggle('active', this.selectedPlayMode === 'RTT');
+        if (note) {
+            note.textContent = this.selectedPlayMode === 'RTT'
+                ? 'Экспериментальный дезматч в реальном времени. Использует обычные карты DM.'
+                : 'Обычный пошаговый дезматч.';
+        }
+    },
+
+    _variantName(mask) {
+        if (mask === 0) return 'Отдельный участок';
+        if (mask === 5) return 'Прямая вертикальная';
+        if (mask === 10) return 'Прямая горизонтальная';
+        if (mask === 15) return 'Перекрёсток';
+        const dirs = [];
+        if (mask & 1) dirs.push('север');
+        if (mask & 2) dirs.push('восток');
+        if (mask & 4) dirs.push('юг');
+        if (mask & 8) dirs.push('запад');
+        return 'Соединения: ' + dirs.join(', ');
+    },
+
+    updateEditorVariantPanel() {
+        const panel = document.getElementById('editor-manual-variants');
+        const grid = document.getElementById('editor-manual-variant-grid');
+        if (!panel || !grid || !this.editor) return;
+        const tool = this.editor.currentTool;
+        const isManualType = tool === 'ROAD' || tool === 'TRENCH';
+        if (this.editor.autoTiling || !isManualType) {
+            panel.style.display = 'none';
+            return;
+        }
+        panel.style.display = 'block';
+        const prefix = tool === 'ROAD' ? 'assets/tiles/road-auto-' : 'assets/tiles/trench-';
+        const selected = this.editor.manualVariants[tool] ?? 0;
+        grid.innerHTML = '';
+        for (let mask = 0; mask < 16; mask++) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'manual-variant-btn' + (mask === selected ? ' active' : '');
+            btn.title = this._variantName(mask);
+            btn.setAttribute('aria-label', `${tool === 'ROAD' ? 'Дорога' : 'Окоп'}: ${this._variantName(mask)}`);
+            btn.innerHTML = `<img src="${prefix}${mask}.png" alt="${mask}">`;
+            btn.onclick = () => {
+                this.editor.manualVariants[tool] = mask;
+                this.updateEditorVariantPanel();
+            };
+            grid.appendChild(btn);
+        }
+    },
+
     init(editor) {
         window.currentUI = this;
         this.editor = editor;
+        this.editor.onToolChange = () => this.updateEditorVariantPanel();
         this.screens = {
             menu:        document.getElementById('screen-menu'),
             settings:    document.getElementById('screen-settings'),
@@ -99,6 +175,8 @@ const UI = {
         // --- Меню ---
         const btnNewGame = document.getElementById('btn-new-game');
         if(btnNewGame) btnNewGame.addEventListener('click', () => {
+            this.selectedPlayMode = 'DM';
+            this.renderPlayModeSelection();
             this.showScreen('maps');
             const mapsTitle = document.getElementById('maps-title');
             if(mapsTitle) mapsTitle.textContent = "Выбор карты для игры";
@@ -255,9 +333,15 @@ const UI = {
 
         const btnConfirmMapSetup = document.getElementById('btn-confirm-map-setup');
         if(btnConfirmMapSetup) btnConfirmMapSetup.addEventListener('click', () => {
+            if (!this._isMapSizeAvailable(this.selectedSetupSize, this.selectedSetupTeam)) {
+                this.showModal('Недоступный размер', 'Размер 64×64 доступен только для команд от 8 солдат и более.', [{ label: 'ОК' }]);
+                return;
+            }
             const name = prompt('Название новой карты:', 'Карта ' + (Storage.listMapNames().length + 1));
             if (!name || Storage.hasMap(name)) return;
             const map = new GameMap(this.selectedSetupSize.w, this.selectedSetupSize.h);
+            map.mode = this.selectedSetupMode;
+            map.teamSize = this.selectedSetupTeam.id;
             this.openEditor(map, name, this.selectedSetupMode, this.selectedSetupSize, this.selectedSetupTeam);
         });
 
@@ -297,7 +381,30 @@ const UI = {
         const btnExitEditor = document.getElementById('btn-exit-editor');
         if(btnExitEditor) btnExitEditor.addEventListener('click', () => this.showScreen('editorMenu'));
 
+        const btnZoomIn = document.getElementById('btn-zoom-in');
+        if(btnZoomIn) btnZoomIn.addEventListener('click', () => this.editor.zoomIn());
+        const btnZoomOut = document.getElementById('btn-zoom-out');
+        if(btnZoomOut) btnZoomOut.addEventListener('click', () => this.editor.zoomOut());
+        const btnZoomReset = document.getElementById('btn-zoom-reset');
+        if(btnZoomReset) btnZoomReset.addEventListener('click', () => this.editor.resetZoom());
+        const autoTilingToggle = document.getElementById('editor-auto-tiling');
+        if(autoTilingToggle) autoTilingToggle.addEventListener('change', () => {
+            this.editor.autoTiling = autoTilingToggle.checked;
+            this.updateEditorVariantPanel();
+        });
+
         // --- Игра ---
+        const btnPlayModeDm = document.getElementById('btn-play-mode-dm');
+        if(btnPlayModeDm) btnPlayModeDm.addEventListener('click', () => {
+            this.selectedPlayMode = 'DM';
+            this.renderPlayModeSelection();
+        });
+        const btnPlayModeRtt = document.getElementById('btn-play-mode-rtt');
+        if(btnPlayModeRtt) btnPlayModeRtt.addEventListener('click', () => {
+            this.selectedPlayMode = 'RTT';
+            this.renderPlayModeSelection();
+        });
+
         const btnTeamLazar = document.getElementById('btn-team-lazar');
         if(btnTeamLazar) btnTeamLazar.addEventListener('click', () => this.startDistribute('LAZAR'));
 
@@ -350,6 +457,8 @@ const UI = {
         }
 
         this._buildTools();
+        this.updateEditorVariantPanel();
+        this.renderPlayModeSelection();
         this.updateProfileWidget();
 
         // ИСПРАВЛЕНО: Передача времени и аватара в appendChatMessage
@@ -930,24 +1039,103 @@ const UI = {
         const list = document.getElementById('community-maps-list');
         if(!list) return;
         list.innerHTML = 'Загрузка...';
+        const filterBox = document.getElementById('community-map-filters');
+        if(filterBox) filterBox.innerHTML = '';
         try {
             const maps = await API.getCommunityMaps();
-            list.innerHTML = maps.length ? '' : '<div style="color:#666; padding:20px;">Карт пока нет</div>';
-            maps.forEach(m => {
-                const el = document.createElement('div');
-                el.className = 'map-card';
-                el.innerHTML = `
-                    <div style="font-weight:bold; color:#9f9; font-size:16px;">${m.name}</div>
-                    <div style="font-size:12px; color:#aaa; margin: 5px 0;">Автор: ${m.author} | Рейтинг: ${m.avg_rating ? m.avg_rating.toFixed(1) : 'Нет'}★</div>
-                    ${m.description ? `<div style="font-size:13px; color:#ccc; margin: 8px 0; line-height:1.4; white-space:pre-wrap;">${this.escapeHtml(m.description)}</div>` : ''}
-                    <button class="menu-btn secondary" style="margin-top:5px; font-size:12px; padding: 4px 10px;" onclick="window.currentUI.downloadCommunityMap(${m.id})">Скачать и играть</button>
-                    <button class="menu-btn secondary review-btn" onclick="window.currentUI.showMapReviews(${m.id})">Отзывы</button>
-                `;
-                list.appendChild(el);
-            });
+            this.communityMaps = maps;
+            this.renderCommunityMapFilters();
+            this.renderCommunityMaps();
         } catch (e) {
-            list.innerHTML = `<div style="color:#f44">Ошибка: ${e.message}</div>`;
+            list.innerHTML = `<div style="color:#f44">Ошибка: ${this.escapeHtml(e.message)}</div>`;
         }
+    },
+
+    _getModeLabel(modeId) {
+        const mode = CONFIG.GAME_MODES.find(m => m.id === modeId);
+        return mode ? mode.label : (modeId || CONFIG.DEFAULT_MODE);
+    },
+
+    renderCommunityMapFilters() {
+        const box = document.getElementById('community-map-filters');
+        if (!box) return;
+        if (!this.communityMaps.length) { box.innerHTML = ''; return; }
+        const counts = {};
+        this.communityMaps.forEach(m => {
+            const id = m.mode || CONFIG.DEFAULT_MODE;
+            counts[id] = (counts[id] || 0) + 1;
+        });
+        const options = [{ id: 'ALL', label: 'Все режимы', count: this.communityMaps.length }];
+        CONFIG.GAME_MODES.forEach(mode => options.push({ id: mode.id, label: mode.label, count: counts[mode.id] || 0 }));
+        Object.keys(counts).forEach(id => {
+            if (!CONFIG.GAME_MODES.some(mode => mode.id === id)) options.push({ id, label: id, count: counts[id] });
+        });
+        if (!options.some(opt => opt.id === this.communityMapFilter)) this.communityMapFilter = 'ALL';
+
+        box.innerHTML = '';
+        options.forEach(opt => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'menu-btn secondary' + (this.communityMapFilter === opt.id ? ' active' : '');
+            btn.style.cssText = 'width:auto; padding:5px 10px; font-size:12px;';
+            btn.textContent = `${opt.label} (${opt.count})`;
+            btn.onclick = () => {
+                this.communityMapFilter = opt.id;
+                this.renderCommunityMapFilters();
+                this.renderCommunityMaps();
+            };
+            box.appendChild(btn);
+        });
+    },
+
+    renderCommunityMaps() {
+        const list = document.getElementById('community-maps-list');
+        if (!list) return;
+        if (!this.communityMaps.length) {
+            list.innerHTML = '<div style="color:#666; padding:20px;">Карт пока нет</div>';
+            return;
+        }
+        const maps = this.communityMaps.filter(m =>
+            this.communityMapFilter === 'ALL' || (m.mode || CONFIG.DEFAULT_MODE) === this.communityMapFilter
+        );
+        if (!maps.length) {
+            list.innerHTML = '<div style="color:#666; padding:20px;">Карт в выбранном режиме нет</div>';
+            return;
+        }
+        list.innerHTML = '';
+        maps.forEach(m => {
+            const modeId = m.mode || CONFIG.DEFAULT_MODE;
+            const sizeLabel = (m.width && m.height) ? `${m.width}×${m.height}` : null;
+            const teamMeta = this._getMapTeamSizeMeta(m);
+            const roleSummary = teamMeta
+                ? Object.entries(teamMeta.roles || {}).map(([role, count]) => `${CLASSES[role] ? CLASSES[role].label : role} ×${count}`).join(', ')
+                : '';
+            const weaponSummary = teamMeta && teamMeta.weapons
+                ? Object.entries(teamMeta.weapons).map(([weapon, count]) => `${WEAPONS[weapon] ? WEAPONS[weapon].name : weapon} ×${count}`).join(', ')
+                : '';
+            const tags = [
+                `<span class="map-tag map-tag--mode">${this.escapeHtml(this._getModeLabel(modeId))}</span>`,
+                sizeLabel ? `<span class="map-tag">${this.escapeHtml(sizeLabel)}</span>` : '',
+                teamMeta ? `<span class="map-tag">${this.escapeHtml(teamMeta.label)}</span>` : ''
+            ].join('');
+            const conditions = [
+                roleSummary ? `Роли: ${this.escapeHtml(roleSummary)}` : '',
+                weaponSummary ? `Снаряжение: ${this.escapeHtml(weaponSummary)}` : ''
+            ].filter(Boolean).join('<br>');
+
+            const el = document.createElement('div');
+            el.className = 'map-card';
+            el.innerHTML = `
+                <div style="font-weight:bold; color:#9f9; font-size:16px;">${this.escapeHtml(m.name)}</div>
+                <div style="font-size:12px; color:#aaa; margin: 5px 0;">Автор: ${this.escapeHtml(m.author)} | Рейтинг: ${m.avg_rating ? m.avg_rating.toFixed(1) : 'Нет'}★</div>
+                <div class="map-tags">${tags}</div>
+                ${conditions ? `<div class="map-conditions">${conditions}</div>` : ''}
+                ${m.description ? `<div style="font-size:13px; color:#ccc; margin: 8px 0; line-height:1.4; white-space:pre-wrap;">${this.escapeHtml(m.description)}</div>` : ''}
+                <button class="menu-btn secondary" style="margin-top:5px; font-size:12px; padding: 4px 10px;" onclick="window.currentUI.downloadCommunityMap(${m.id})">Скачать и играть</button>
+                <button class="menu-btn secondary review-btn" onclick="window.currentUI.showMapReviews(${m.id})">Отзывы</button>
+            `;
+            list.appendChild(el);
+        });
     },
 
     async downloadCommunityMap(mapId) {
@@ -957,6 +1145,7 @@ const UI = {
             Storage.importMap(blob, (map) => {
                 this.currentMapName = mapData.name;
                 this.currentMapData = map;
+                this.renderPlayModeSelection();
                 this.showScreen('teamSelect');
             });
         } catch (e) { alert('Ошибка загрузки карты: ' + e.message); }
@@ -1022,6 +1211,9 @@ const UI = {
     },
 
     renderMapSetup() {
+        if (!this._isMapSizeAvailable(this.selectedSetupSize, this.selectedSetupTeam)) {
+            this.selectedSetupSize = CONFIG.MAP_SIZES.find(s => s.w === CONFIG.DEFAULT_MAP_SIZE && s.h === CONFIG.DEFAULT_MAP_SIZE) || CONFIG.MAP_SIZES[0];
+        }
         const modeBox = document.getElementById('mode-select');
         if(modeBox) {
             modeBox.innerHTML = '';
@@ -1038,11 +1230,13 @@ const UI = {
         if(sizeBox) {
             sizeBox.innerHTML = '';
             CONFIG.MAP_SIZES.forEach(size => {
+                const available = this._isMapSizeAvailable(size, this.selectedSetupTeam);
                 const btn = document.createElement('button');
-                btn.className = 'menu-btn' + (size.w === this.selectedSetupSize.w ? ' active' : '') + (size.enabled ? '' : ' disabled');
+                btn.className = 'menu-btn' + (size.w === this.selectedSetupSize.w ? ' active' : '') + (available ? '' : ' disabled');
                 btn.textContent = size.label;
-                if (size.enabled) btn.onclick = () => { this.selectedSetupSize = size; this.renderMapSetup(); };
+                if (available) btn.onclick = () => { this.selectedSetupSize = size; this.renderMapSetup(); };
                 else btn.disabled = true;
+                if (!available && size.minSoldiers) btn.title = `Доступно для команд от ${size.minSoldiers} солдат`;
                 sizeBox.appendChild(btn);
             });
         }
@@ -1053,7 +1247,13 @@ const UI = {
                 const btn = document.createElement('button');
                 btn.className = 'menu-btn' + (team.id === this.selectedSetupTeam.id ? ' active' : '') + (team.enabled ? '' : ' disabled');
                 btn.textContent = team.label;
-                if (team.enabled) btn.onclick = () => { this.selectedSetupTeam = team; this.renderMapSetup(); };
+                if (team.enabled) btn.onclick = () => {
+                    this.selectedSetupTeam = team;
+                    if (!this._isMapSizeAvailable(this.selectedSetupSize, team)) {
+                        this.selectedSetupSize = CONFIG.MAP_SIZES.find(s => s.w === CONFIG.DEFAULT_MAP_SIZE && s.h === CONFIG.DEFAULT_MAP_SIZE) || CONFIG.MAP_SIZES[0];
+                    }
+                    this.renderMapSetup();
+                };
                 else btn.disabled = true;
                 teamBox.appendChild(btn);
             });
@@ -1064,47 +1264,12 @@ const UI = {
         const list = document.getElementById('tool-list');
         if (!list) return;
         list.innerHTML = '';
-        const baseTiles = ['GRASS', 'FOREST', 'HOUSE', 'WATER'];
+        const baseTiles = ['GRASS', 'FOREST', 'HOUSE', 'WATER', 'ROAD', 'TRENCH'];
         baseTiles.forEach(type => {
             const def = TILE_TYPES[type];
             const btn = this._createToolButton(type, def.label, def.color);
             list.appendChild(btn);
         });
-        const roadContainer = document.createElement('div');
-        roadContainer.className = 'dropdown-container';
-        const roadBtn = document.createElement('button');
-        roadBtn.className = 'tool-btn dropdown-toggle';
-        roadBtn.innerHTML = `<span class="swatch" style="background:#888"></span>Дороги ▾`;
-        let currentRoadType = 'ROAD1';
-        this.editor.setTool(currentRoadType);
-        roadBtn.addEventListener('click', (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            const menu = roadContainer.querySelector('.dropdown-menu');
-            document.querySelectorAll('.dropdown-menu').forEach(m => { if(m !== menu) m.classList.remove('show'); });
-            menu.classList.toggle('show');
-        });
-        const roadMenu = document.createElement('div');
-        roadMenu.className = 'dropdown-menu';
-        ['ROAD1', 'ROAD2', 'ROAD_R1', 'ROAD_R2', 'ROAD_R3', 'ROAD_R4', 'ROAD_C'].forEach(type => {
-            const def = TILE_TYPES[type];
-            const item = document.createElement('button');
-            item.className = 'tool-btn dropdown-item';
-            item.innerHTML = `<span class="swatch" style="background:#888"></span>${def.label}`;
-            item.onclick = (e) => {
-                e.stopPropagation();
-                currentRoadType = type;
-                roadBtn.innerHTML = `<span class="swatch" style="background:#888"></span>${def.label} ▾`;
-                roadMenu.classList.remove('show');
-                document.querySelectorAll('#tool-list .tool-btn').forEach(b => b.classList.remove('active'));
-                roadBtn.classList.add('active');
-                this.editor.setTool(type);
-            };
-            roadMenu.appendChild(item);
-        });
-        roadContainer.appendChild(roadBtn);
-        roadContainer.appendChild(roadMenu);
-        list.appendChild(roadContainer);
         const hr = document.createElement('hr');
         list.appendChild(hr);
         const label = document.createElement('div');
@@ -1126,7 +1291,7 @@ const UI = {
             });
             const teamMenu = document.createElement('div');
             teamMenu.className = 'dropdown-menu';
-            ['COMMANDER', 'SCOUT', 'ASSAULT', 'MEDIC'].forEach(role => {
+            ['COMMANDER', 'SCOUT', 'ASSAULT', 'MEDIC', 'BUILDER'].forEach(role => {
                 const item = document.createElement('button');
                 item.className = 'tool-btn dropdown-item';
                 item.dataset.type = `SOLDIER_${team}_${role}`;
@@ -1202,6 +1367,7 @@ const UI = {
                         return;
                     }
                     this.currentMapName = name; this.currentMapData = map;
+                    this.renderPlayModeSelection();
                     this.showScreen('teamSelect');
                 });
             } else {
@@ -1232,8 +1398,11 @@ const UI = {
     },
 
     openEditor(map, name, mode, size, teamSize) {
+        const resolvedMode = CONFIG.GAME_MODES.some(m => m.id === map.mode) ? map.mode : (mode || CONFIG.DEFAULT_MODE);
+        const resolvedSize = this._getMapSizeMeta(map) || size || CONFIG.MAP_SIZES[0];
+        const resolvedTeamSize = CONFIG.TEAM_SIZES.find(t => t.id === map.teamSize) || teamSize || CONFIG.TEAM_SIZES[0];
         this.showScreen('editor');
-        this.editor.setMap(map, name, mode, size, teamSize);
+        this.editor.setMap(map, name, resolvedMode, resolvedSize, resolvedTeamSize);
         document.querySelectorAll('#tool-list .tool-btn').forEach(b => b.classList.remove('active'));
         const gb = document.querySelector('#tool-list .tool-btn[data-type="GRASS"]'); if(gb) gb.classList.add('active');
         this.editor.setTool(DEFAULT_TILE);
@@ -1248,27 +1417,26 @@ const UI = {
             this.showModal('Ошибка', 'Не удалось загрузить карту для игры.', [{ label: 'ОК' }]);
             return;
         }
-        const teamSize = this.editor.selectedTeamSize || CONFIG.TEAM_SIZES[0];
-        const roles = teamSize.roles;
-        this.distributeSoldiers = this.currentMapData.soldiers.filter(s => s.team === team && !s.isVehicle);
+        const teamSize = CONFIG.TEAM_SIZES.find(t => t.id === this.currentMapData.teamSize)
+            || this.editor.selectedTeamSize || CONFIG.TEAM_SIZES[0];
+        this.currentTeamSize = teamSize;
+        this.distributeSoldiers = this.currentMapData.soldiers.filter(s => s.team === team && !s.isVehicle && !s.isTower);
         this.selectedDistributeSoldier = null;
-        this.rpgAssigned = false;
         this.distributeSoldiers.forEach(s => {
             s.weaponType = 'AK74';
             s.classType = 'ASSAULT';
         });
-        const enemies = this.currentMapData.soldiers.filter(s => s.team === enemyTeam && !s.isVehicle);
+        const enemies = this.currentMapData.soldiers.filter(s => s.team === enemyTeam && !s.isVehicle && !s.isTower);
         const classes = Object.keys(CLASSES).filter(c => c !== 'COMMANDER');
-        const weapons = ['AK74', 'MOSIN', 'MP5'];
-        let enemyRpg = false;
+        const limitedLeft = { ...(teamSize.weapons || {}) };
         enemies.forEach(e => {
             e.applyClass(classes[Math.floor(Math.random() * classes.length)]);
-            if (!enemyRpg && Math.random() > 0.7) {
-                e.applyWeapon('RPG7');
-                enemyRpg = true;
-            } else {
-                e.applyWeapon(weapons[Math.floor(Math.random() * weapons.length)]);
-            }
+            const pool = ['AK74', 'MP5'];
+            if ((limitedLeft.MOSIN || 0) > 0) pool.push('MOSIN');
+            if ((limitedLeft.RPG7 || 0) > 0) pool.push('RPG7');
+            const chosen = pool[Math.floor(Math.random() * pool.length)];
+            if (limitedLeft[chosen] !== undefined) limitedLeft[chosen]--;
+            e.applyWeapon(chosen);
         });
         this.showScreen('distribute');
         this.renderDistributeUI();
@@ -1280,8 +1448,9 @@ const UI = {
         body.innerHTML = '';
         const controls = document.getElementById('distribute-controls');
         if(controls) controls.classList.remove('visible');
-        const teamSize = this.editor.selectedTeamSize || CONFIG.TEAM_SIZES[0];
-        const limits = teamSize.roles;
+        const teamSize = this.currentTeamSize || this.editor.selectedTeamSize || CONFIG.TEAM_SIZES[0];
+        const limits = teamSize.roles || {};
+        const weaponLimits = teamSize.weapons || {};
         this.distributeSoldiers.forEach((s, index) => {
             const card = document.createElement('div');
             card.className = 'soldier-card' + (this.selectedDistributeSoldier === s ? ' active' : '');
@@ -1312,15 +1481,17 @@ const UI = {
             if(classRow) {
                 classRow.innerHTML = '';
                 Object.entries(CLASSES).forEach(([key, val]) => {
+                    const limit = limits[key] || 0;
+                    if (limit === 0) return;
                     const btn = document.createElement('button');
                     btn.className = 'menu-btn class-btn' + (s.classType === key ? ' active' : '');
-                    btn.textContent = val.label;
+                    btn.textContent = `${val.label} (${this.distributeSoldiers.filter(sold => sold.classType === key).length}/${limit})`;
                     const currentCount = this.distributeSoldiers.filter(sold => sold.classType === key).length;
-                    if (key !== s.classType && currentCount >= (limits[key] || 0)) {
+                    if (key !== s.classType && currentCount >= limit) {
                         btn.classList.add('disabled');
                     }
                     btn.onclick = () => {
-                        if (key !== s.classType && currentCount >= (limits[key] || 0)) return;
+                        if (key !== s.classType && currentCount >= limit) return;
                         s.applyClass(key);
                         this.renderDistributeUI();
                     };
@@ -1332,14 +1503,15 @@ const UI = {
             if(weaponRow) {
                 weaponRow.innerHTML = '';
                 Object.entries(WEAPONS).forEach(([key, val]) => {
+                    const limit = weaponLimits[key];
+                    const isUnlimited = limit === undefined;
+                    const currentCount = this.distributeSoldiers.filter(sold => sold.weaponType === key).length;
+                    const unavailable = !isUnlimited && key !== s.weaponType && currentCount >= limit;
                     const btn = document.createElement('button');
-                    btn.className = 'menu-btn weapon-btn' + (s.weaponType === key ? ' active' : '');
-                    btn.textContent = val.name;
-                    if (key === 'RPG7' && this.rpgAssigned && s.weaponType !== 'RPG7') btn.classList.add('disabled');
+                    btn.className = 'menu-btn weapon-btn' + (s.weaponType === key ? ' active' : '') + (unavailable ? ' disabled' : '');
+                    btn.textContent = val.name + (isUnlimited ? '' : ` (${currentCount}/${limit})`);
                     btn.onclick = () => {
-                        if (key === 'RPG7' && this.rpgAssigned && s.weaponType !== 'RPG7') return;
-                        if (key === 'RPG7') this.rpgAssigned = true;
-                        else if (s.weaponType === 'RPG7') this.rpgAssigned = false;
+                        if (!isUnlimited && key !== s.weaponType && currentCount >= limit) return;
                         s.applyWeapon(key);
                         this.renderDistributeUI();
                     };
@@ -1354,19 +1526,50 @@ const UI = {
 
     finishDistribute() {
         this.showScreen('game');
-        const teamSize = this.editor.selectedTeamSize || CONFIG.TEAM_SIZES[0];
-        const game = new Game(document.getElementById('game-canvas'), this.currentMapData, this.currentPlayerTeam, teamSize);
+        const teamSize = this.currentTeamSize || this.editor.selectedTeamSize || CONFIG.TEAM_SIZES[0];
+        const game = new Game(document.getElementById('game-canvas'), this.currentMapData, this.currentPlayerTeam, teamSize, this.selectedPlayMode);
         window.currentGameInstance = game;
         game.onStateChange = () => this.renderGameState(game);
         game.onSoldierSelected = (s) => this.renderSoldierInfo(s);
         game.onMessage = (msg) => this.showMessage(msg);
         this.renderGameState(game);
         this.renderSoldierInfo(null);
+        game.render();
+        if (game.isRtt) this.showMessage('RTT: экспериментальный режим');
     },
 
     renderGameState(game) {
         const turnInfo = document.getElementById('turn-info');
         const actionBtns = document.querySelectorAll('.action-btn');
+        const actionsTitle = document.getElementById('game-actions-title');
+        const actionContainer = document.getElementById('action-buttons');
+        const btnEndTurn = document.getElementById('btn-end-turn');
+        const rttHint = document.getElementById('rtt-hint');
+
+        if (game.isRtt) {
+            if (actionsTitle) actionsTitle.style.display = 'none';
+            if (actionContainer) actionContainer.style.display = 'none';
+            if (btnEndTurn) btnEndTurn.style.display = 'none';
+            if (rttHint) rttHint.style.display = 'block';
+            if (turnInfo) {
+                turnInfo.style.color = '#9f9';
+                if (game.phase === 'GAME_OVER') turnInfo.textContent = 'RTT • игра завершена';
+                else {
+                    const selected = game.selectedUnits ? game.selectedUnits.length : 0;
+                    turnInfo.textContent = `RTT • экспериментальный режим${selected ? ` • выбрано: ${selected}` : ''}`;
+                }
+            }
+            actionBtns.forEach(b => b.disabled = true);
+            return;
+        }
+
+        // Обычный пошаговый режим: возвращаем элементы интерфейса
+        if (actionsTitle) actionsTitle.style.display = '';
+        if (actionContainer) actionContainer.style.display = '';
+        if (btnEndTurn) btnEndTurn.style.display = '';
+        if (rttHint) rttHint.style.display = 'none';
+        if (turnInfo) turnInfo.style.color = '';
+
         if (game.phase === 'GAME_OVER') {
             if(turnInfo) turnInfo.textContent = 'Игра завершена';
             actionBtns.forEach(b => b.disabled = true); return;
@@ -1379,19 +1582,24 @@ const UI = {
         const s = game.selectedSoldier;
         const healBtn = document.getElementById('btn-action-heal');
         const binocBtn = document.getElementById('btn-action-binoc');
+        const digBtn = document.getElementById('btn-action-dig');
+        const towerBtn = document.getElementById('btn-action-tower');
         const enterBtn = document.getElementById('btn-action-enter');
         const exitBtn = document.getElementById('btn-action-exit');
 
         if(healBtn) healBtn.style.display = (s && s.classType === 'MEDIC') ? 'block' : 'none';
         if(binocBtn) binocBtn.style.display = (s && s.classType === 'SCOUT') ? 'block' : 'none';
+        if(digBtn) digBtn.style.display = (s && s.classType === 'BUILDER') ? 'block' : 'none';
+        if(towerBtn) towerBtn.style.display = (s && s.classType === 'BUILDER') ? 'block' : 'none';
         if(enterBtn) enterBtn.style.display = (s && !s.isVehicle) ? 'block' : 'none';
         if(exitBtn) exitBtn.style.display = (s && s.isVehicle && s.passengers.length > 0) ? 'block' : 'none';
 
         if (s) {
             if(healBtn && healBtn.style.display !== 'none') healBtn.disabled = !s.hasMedicCharge;
             if(binocBtn && binocBtn.style.display !== 'none') binocBtn.disabled = s.binocularUses <= 0;
+            if(digBtn && digBtn.style.display !== 'none') digBtn.disabled = game.phase !== 'PLAYER' || s.movePointsLeft < 3;
+            if(towerBtn && towerBtn.style.display !== 'none') towerBtn.disabled = game.phase !== 'PLAYER';
         }
-        const btnEndTurn = document.getElementById('btn-end-turn');
         if(btnEndTurn) btnEndTurn.disabled = game.phase !== 'PLAYER';
     },
 
@@ -1400,6 +1608,16 @@ const UI = {
         if (!box) return;
         if (!s) { box.innerHTML = '<div class="info-empty">Выберите юнита</div>'; return; }
         const isEnemy = window.currentGameInstance && s.team !== window.currentGameInstance.playerTeam;
+        const rtt = !!(window.currentGameInstance && window.currentGameInstance.isRtt);
+        if (s.isTower) {
+            box.innerHTML = `
+                <div class="info-title" style="color:${isEnemy ? '#f88' : '#9f9'}">${isEnemy ? 'ВРАЖЕСКАЯ ВЫШКА' : 'ВАША ВЫШКА'}</div>
+                <div class="info-line"><span class="label">HP:</span><span class="value">${s.hp} / ${s.maxHp}</span></div>
+                <div class="info-line"><span class="label">Броня:</span><span class="value">${s.armor} / ${s.maxArmor}</span></div>
+                <div class="info-line"><span class="label">Обзор:</span><span class="value">${s.visibility} клеток</span></div>
+            `;
+            return;
+        }
         if (s.isVehicle) {
             box.innerHTML = `
                 <div class="info-title" style="color:${isEnemy ? '#f88' : '#9f9'}">${isEnemy ? 'ВРАЖЕСКИЙ БТР' : 'ВАШ БТР'}</div>
@@ -1407,8 +1625,10 @@ const UI = {
                 <div class="info-line"><span class="label">Броня:</span><span class="value">${s.armor} / ${s.maxArmor}</span></div>
                 <div class="info-line"><span class="label">Пассажиры:</span><span class="value">${s.passengers.length}</span></div>
                 <hr style="border-color:#333; margin:4px 0;">
-                <div class="info-line"><span class="label">Шаги:</span><span class="value">${s.movePointsLeft}</span></div>
-                <div class="info-line"><span class="label">Выстрелы:</span><span class="value">${s.shotsLeft} / 1</span></div>
+                ${rtt
+                    ? `<div class="info-line"><span class="label">Режим:</span><span class="value">RTT (реальное время)</span></div>`
+                    : `<div class="info-line"><span class="label">Шаги:</span><span class="value">${s.movePointsLeft}</span></div>
+                       <div class="info-line"><span class="label">Выстрелы:</span><span class="value">${s.shotsLeft} / 1</span></div>`}
             `;
             return;
         }
@@ -1422,9 +1642,12 @@ const UI = {
             <div class="info-line"><span class="label">HP:</span><span class="value">${s.hp} / ${s.maxHp}${moraleBonus}</span></div>
             <div class="info-line"><span class="label">Броня:</span><span class="value">${s.armor} / ${s.maxArmor}${moraleBonus}</span></div>
             <hr style="border-color:#333; margin:4px 0;">
-            <div class="info-line"><span class="label">Шаги:</span><span class="value">${s.movePointsLeft} / ${CONFIG.MOVE_POINTS}</span></div>
-            <div class="info-line"><span class="label">Выстрелы:</span><span class="value">${s.shotsLeft} / ${CONFIG.SHOTS_PER_TURN}</span></div>
+            ${rtt
+                ? `<div class="info-line"><span class="label">Режим:</span><span class="value">RTT (реальное время)</span></div>`
+                : `<div class="info-line"><span class="label">Шаги:</span><span class="value">${s.movePointsLeft} / ${CONFIG.MOVE_POINTS}</span></div>
+                   <div class="info-line"><span class="label">Выстрелы:</span><span class="value">${s.shotsLeft} / ${CONFIG.SHOTS_PER_TURN}</span></div>`}
             ${s.classType === 'SCOUT' ? `<div class="info-line"><span class="label">Бинокль:</span><span class="value">${s.binocularUses} / ${CONFIG.BINOCULAR_USES}</span></div>` : ''}
+            ${s.inTrench ? `<div class="info-line"><span class="label">Укрытие:</span><span class="value">Окоп (+2 HP, +2 броня)</span></div>` : ''}
         `;
     },
 

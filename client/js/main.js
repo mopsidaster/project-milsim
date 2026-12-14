@@ -1,6 +1,6 @@
 window.addEventListener('load', async () => {
     try {
-        await Assets.load({
+        const assetList = {
             // Тайлы
             GRASS:  'assets/tiles/grass.png',
             FOREST: 'assets/tiles/forest.png',
@@ -27,6 +27,10 @@ window.addEventListener('load', async () => {
             // Техника (названия оставляем прежними)
             BTR_LAZAR: 'assets/soldiers/btr-l.png',
             BTR_CERBER: 'assets/soldiers/btr-c.png',
+            WRECK_LAZAR: 'assets/soldiers/wreck-lazar.png',
+            WRECK_CERBER: 'assets/soldiers/wreck-cerber.png',
+            TOWER_LAZAR: 'assets/soldiers/tower-lazar.png',
+            TOWER_CERBER: 'assets/soldiers/tower-cerber.png',
 
             // Звуки
             SOUND_AK74:  'assets/sounds/ak74.mp3',
@@ -35,7 +39,12 @@ window.addEventListener('load', async () => {
             SOUND_RPG:   'assets/sounds/rpg.mp3',
             SOUND_BTR:   'assets/sounds/btr.mp3',
             SOUND_UI_CLICK: 'assets/sounds/ui-click.wav'
-        });
+        };
+        for (let i = 0; i < 16; i++) {
+            assetList[`TRENCH_${i}`] = `assets/tiles/trench-${i}.png`;
+            assetList[`ROAD_${i}`] = `assets/tiles/road-auto-${i}.png`;
+        }
+        await Assets.load(assetList);
 
         const menuScreen = document.getElementById('screen-menu');
         menuScreen.style.backgroundImage = 'url(assets/panelka.jpg)';
