@@ -49,6 +49,7 @@
     <div class="community-layout">
         <div class="community-sidebar">
             <button class="menu-btn community-tab active" data-tab="chat">Глобальный чат</button>
+            <button class="menu-btn community-tab" data-tab="messages">Личные сообщения</button>
             <button class="menu-btn community-tab" data-tab="friends">Друзья</button>
             <button class="menu-btn community-tab" data-tab="maps">Карты сообщества</button>
         </div>
@@ -59,6 +60,27 @@
                 <div class="chat-input-area">
                     <input type="text" id="chat-input" placeholder="Введите сообщение..." maxlength="200">
                     <button id="chat-send-btn" class="menu-btn" style="padding: 8px 16px;">Отправить</button>
+                </div>
+            </div>
+            <!-- Личные сообщения -->
+            <div id="community-tab-messages" class="community-tab-content">
+                <div class="dm-layout">
+                    <div class="dm-sidebar">
+                        <div class="dm-search">
+                            <input type="text" id="dm-user-search" placeholder="Поиск игроков...">
+                            <button id="dm-user-search-btn" class="menu-btn" style="padding: 6px 10px;">Найти</button>
+                        </div>
+                        <div id="dm-search-results"></div>
+                        <div id="dm-conversations"></div>
+                    </div>
+                    <div class="dm-chat">
+                        <div id="dm-chat-header" class="dm-chat-header">Выберите собеседника</div>
+                        <div id="dm-messages"></div>
+                        <div class="chat-input-area">
+                            <input type="text" id="dm-input" placeholder="Введите сообщение..." maxlength="500" disabled>
+                            <button id="dm-send-btn" class="menu-btn" style="padding: 8px 16px;" disabled>Отправить</button>
+                        </div>
+                    </div>
                 </div>
             </div>
             <!-- Друзья -->

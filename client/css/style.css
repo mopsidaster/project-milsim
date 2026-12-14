@@ -1,54 +1,65 @@
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
 body {
-    background: #1a1a1a;
+    /* ГЛОБАЛЬНЫЙ ФОН: чтобы не было моргания при переключении экранов */
+    background: #1a1a1a url('../assets/panelka.jpg') no-repeat center center fixed;
+    background-size: cover;
     font-family: 'Consolas', 'Courier New', monospace;
     color: #ddd;
     min-height: 100vh;
     overflow: hidden;
 }
 
-/* ---------- Параллакс фон ---------- */
+/* ---------- Параллакс фон (для JS) ---------- */
 .bg-parallax {
-    background-image: url('../assets/panelka.jpg');
-    background-size: cover;
-    background-position: center;
-    background-attachment: fixed;
+    /* Фон уже на body, здесь можно оставить пустым или добавить специфичные слои */
     transition: background-position 0.1s ease-out;
 }
 
-/* ---------- Анимации загрузки ---------- */
+/* ---------- Анимации ---------- */
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes fadeInOut { 0% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
 
-/* ---------- Плавные переходы экранов ---------- */
+/* ---------- Плавные переходы экранов (БЕЗ МОРГАНИЯ) ---------- */
 .screen {
     position: absolute;
     inset: 0;
-    display: flex;
+    display: flex; /* Всегда flex, чтобы верстка не прыгала */
     justify-content: center;
     align-items: center;
     flex-direction: column;
     gap: 24px;
     width: 100%;
     height: 100%;
+
+    /* Состояние по умолчанию: невидим, но занимает место */
     opacity: 0;
-    transform: scale(0.98) translateY(10px);
+    visibility: hidden;
     pointer-events: none;
-    transition: opacity 0.3s ease, transform 0.3s ease;
+    transform: scale(0.98) translateY(10px);
+
+    /* Плавный переход для ВСЕХ свойств */
+    transition: opacity 0.3s ease, transform 0.3s ease, visibility 0.3s;
     z-index: 1;
-    background: rgba(0, 0, 0, 0.5); /* Полупрозрачное затемнение */
+
+    /* Полупрозрачное затемнение поверх фона body */
+    background: rgba(0, 0, 0, 0.5);
 }
 
 .screen.active {
     opacity: 1;
-    transform: scale(1) translateY(0);
+    visibility: visible;
     pointer-events: auto;
+    transform: scale(1) translateY(0);
     z-index: 10;
-    animation: fadeIn 0.3s ease-out;
+    /* animation: fadeIn убрана, transition выше делает работу плавно */
 }
 
-#screen-editor.active, #screen-game.active { justify-content: flex-start; padding-top: 20px; }
+#screen-editor.active, #screen-game.active {
+    justify-content: flex-start;
+    padding-top: 20px;
+}
 
 h1 { font-size: 56px; letter-spacing: 12px; color: #9f9; text-shadow: 0 0 20px rgba(150, 255, 150, 0.3); z-index: 1;}
 h2 { font-size: 24px; letter-spacing: 4px; color: #9f9; text-shadow: 0 2px 4px #000; }
@@ -82,7 +93,6 @@ h3 { font-size: 14px; letter-spacing: 2px; color: #9f9; margin-bottom: 10px; }
 .menu-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 .menu-btn.secondary { background: #1a1a1a; border-color: #333; }
 .menu-btn.secondary:hover { border-color: #666; color: #ccc; }
-
 .btn-back { width: 200px; margin-top: 20px; }
 
 /* Выравнивание кнопок в модальном окне */
@@ -101,39 +111,43 @@ h3 { font-size: 14px; letter-spacing: 2px; color: #9f9; margin-bottom: 10px; }
     background: rgba(17, 17, 17, 0.9); border: 2px solid #333; border-radius: 8px; overflow: hidden;
     box-shadow: 0 10px 30px rgba(0,0,0,0.5);
 }
-
 .community-sidebar {
     width: 200px; background: rgba(26, 26, 26, 0.9); border-right: 1px solid #333;
     display: flex; flex-direction: column; padding: 10px; gap: 10px;
 }
-
 .community-tab.active { border-color: #9f9; color: #9f9; background: #1c2a1c; }
-
 .community-content {
     flex-grow: 1; padding: 20px; overflow-y: auto; position: relative;
 }
 
-.community-tab-content { display: none; height: 100%; flex-direction: column; animation: slideUp 0.3s ease-out; }
-.community-tab-content.active { display: flex; }
+/* Плавное переключение вкладок */
+.community-tab-content {
+    display: none;
+    height: 100%;
+    flex-direction: column;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+.community-tab-content.active {
+    display: flex;
+    opacity: 1;
+    animation: slideUp 0.3s ease-out;
+}
 
 /* Чат */
 #chat-messages {
     flex-grow: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; padding-right: 10px;
 }
-
 .chat-msg {
     display: flex; align-items: flex-start; gap: 10px; background: rgba(34, 34, 34, 0.8);
     padding: 8px; border-radius: 4px; font-size: 14px; word-wrap: break-word;
     animation: slideUp 0.2s ease-out;
 }
-
 .chat-msg img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; background: #222; border: 1px solid #444; }
-
 .chat-msg .msg-content { flex-grow: 1; }
 .chat-msg strong { color: #9f9; cursor: pointer; }
 .chat-msg strong:hover { text-decoration: underline; }
 .chat-msg .msg-time { font-size: 10px; color: #888; margin-top: 2px; display: block; text-align: right;}
-
 .chat-input-area { display: flex; gap: 10px; }
 #chat-input { flex-grow: 1; padding: 10px; background: #222; border: 1px solid #444; color: #fff; border-radius: 4px; font-family: inherit; }
 #chat-input:focus { outline: none; border-color: #9f9; }
@@ -157,10 +171,8 @@ h3 { font-size: 14px; letter-spacing: 2px; color: #9f9; margin-bottom: 10px; }
     min-width: 400px; display: flex; flex-direction: column; align-items: center; gap: 20px;
     box-shadow: 0 10px 30px rgba(0,0,0,0.5);
 }
-
 .profile-avatar-edit { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 #profile-avatar-preview { width: 100px; height: 100px; border-radius: 50%; object-fit: cover; border: 3px solid #9f9; background: #333; }
-
 .profile-form { width: 100%; display: flex; flex-direction: column; gap: 10px; }
 .profile-form label { color: #aaa; font-size: 14px; }
 .profile-form input, .profile-form textarea, .profile-form select {
@@ -208,7 +220,6 @@ h3 { font-size: 14px; letter-spacing: 2px; color: #9f9; margin-bottom: 10px; }
 #game-layout { display: flex; gap: 16px; position: relative; align-items: flex-start; }
 #left-column { display: flex; flex-direction: column; gap: 10px; width: 240px; height: 768px; flex-shrink: 0; }
 #canvas-wrapper { position: relative; margin: 0; padding: 0; line-height: 0; font-size: 0; max-height: 80vh; overflow: auto; }
-
 #game-sidebar { display: flex; flex-direction: column; gap: 10px; padding: 12px; background: rgba(17, 17, 17, 0.9); border: 2px solid #333; border-radius: 4px; flex-grow: 1; overflow-y: auto; }
 #soldier-info { background: #1a1a1a; padding: 10px; border-radius: 4px; font-size: 13px; border: 1px solid #333; line-height: 1.6; min-height: 50px; flex-shrink: 0; }
 #soldier-info .info-empty { color: #666; font-style: italic; text-align: center; padding: 40px 0; }
@@ -216,16 +227,13 @@ h3 { font-size: 14px; letter-spacing: 2px; color: #9f9; margin-bottom: 10px; }
 #soldier-info .info-line .label { color: #888; }
 #soldier-info .info-line .value { color: #9f9; }
 #soldier-info .info-title { color: #fff; font-weight: bold; margin-bottom: 6px; text-align: center; letter-spacing: 2px; }
-
 #action-buttons { display: flex; flex-direction: column; gap: 6px; }
 .action-btn { padding: 8px 12px; background: #222; color: #ddd; border: 2px solid #333; border-radius: 4px; cursor: pointer; font-family: inherit; font-size: 14px; transition: all 0.15s; }
 .action-btn:hover:not(:disabled) { border-color: #9f9; color: #9f9; }
 .action-btn.active { border-color: #ff9; color: #ff9; background: #2a2a1a; }
 .action-btn:disabled { opacity: 0.3; cursor: not-allowed; }
-
 #console-log { background: rgba(0, 0, 0, 0.85); border: 1px solid #444; color: #9f9; font-family: monospace; font-size: 12px; padding: 8px; border-radius: 4px; display: flex; flex-direction: column; gap: 2px; height: 120px; overflow-y: auto; flex-shrink: 0; }
 .console-msg { opacity: 0; animation: fadeInOut 3s forwards; }
-@keyframes fadeInOut { 0% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
 
 /* ---------- Экран распределения ---------- */
 #distribute-body { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; padding: 10px; }
@@ -236,7 +244,6 @@ h3 { font-size: 14px; letter-spacing: 2px; color: #9f9; margin-bottom: 10px; }
 .soldier-card .soldier-name { font-size: 12px; color: #aaa; text-align: center; margin-bottom: 4px; }
 .soldier-card .soldier-status { font-size: 11px; color: #666; text-align: center; }
 .soldier-card .soldier-status.ready { color: #9f9; }
-
 #distribute-controls { display: none; flex-direction: column; gap: 10px; width: 100%; margin-top: 20px; padding: 15px; background: rgba(17, 17, 17, 0.9); border: 2px solid #444; border-radius: 6px; text-align: center; }
 #distribute-controls.visible { display: flex; }
 #distribute-controls h3 { color: #9f9; margin-bottom: 5px; }
@@ -253,7 +260,6 @@ h3 { font-size: 14px; letter-spacing: 2px; color: #9f9; margin-bottom: 10px; }
 .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.8); display: none; justify-content: center; align-items: center; z-index: 9999; backdrop-filter: blur(4px); }
 .modal-overlay.active { display: flex; animation: fadeIn 0.2s ease-out; }
 .modal-window { background: #1a1a1a; border: 2px solid #444; border-radius: 8px; padding: 24px 32px; min-width: 320px; max-width: 600px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.7); animation: slideUp 0.3s ease-out; }
-@keyframes modalPop { 0% { transform: scale(0.9); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
 .modal-window h2 { color: #9f9; margin-bottom: 12px; font-size: 22px; letter-spacing: 2px; }
 .modal-window p { color: #ccc; margin-bottom: 24px; font-size: 15px; line-height: 1.5; }
 .modal-btn-danger { border-color: #f44 !important; color: #f44 !important; }
@@ -262,3 +268,25 @@ h3 { font-size: 14px; letter-spacing: 2px; color: #9f9; margin-bottom: 10px; }
 /* Форма авторизации */
 #auth-form input { width: 100%; outline: none; transition: border-color 0.2s; }
 #auth-form input:focus { border-color: #9f9; }
+
+/* Личные сообщения */
+.dm-layout { display: flex; gap: 12px; height: 100%; min-height: 0; }
+.dm-sidebar { width: 230px; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.dm-search { display: flex; gap: 6px; }
+.dm-search input { flex: 1; min-width: 0; padding: 7px; background: #222; border: 1px solid #444; color: #fff; border-radius: 4px; font-family: inherit; }
+.dm-search input:focus { outline: none; border-color: #9f9; }
+#dm-search-results, #dm-conversations { display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow-y: auto; }
+#dm-search-results:empty, #dm-conversations:empty { display: none; }
+#dm-search-results .friend-item, #dm-conversations .friend-item { margin-bottom: 0; }
+#dm-conversations .friend-item { cursor: pointer; }
+#dm-conversations .friend-item:hover { border-color: #9f9; background: #2a2a2a; }
+.dm-chat { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: rgba(17, 17, 17, 0.6); border: 1px solid #333; border-radius: 6px; }
+.dm-chat-header { padding: 8px 12px; border-bottom: 1px solid #333; color: #9f9; font-weight: bold; font-size: 14px; }
+#dm-messages { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding: 10px; }
+.dm-chat .chat-input-area { padding: 8px; border-top: 1px solid #333; }
+#dm-input { flex: 1; padding: 8px; background: #222; border: 1px solid #444; color: #fff; border-radius: 4px; font-family: inherit; }
+#dm-input:focus { outline: none; border-color: #9f9; }
+#dm-input:disabled { opacity: 0.5; }
+.dm-msg { max-width: 80%; padding: 7px 10px; background: rgba(34, 34, 34, 0.85); border: 1px solid #333; border-radius: 6px; font-size: 13px; word-wrap: break-word; }
+.dm-msg.own { align-self: flex-end; background: #1c2a1c; border-color: #3a5a3a; }
+.dm-msg .dm-msg-time { display: block; margin-top: 2px; font-size: 10px; color: #888; text-align: right; }
