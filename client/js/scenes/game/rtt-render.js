@@ -20,6 +20,7 @@ Object.assign(Game.prototype, {
         const px = tileX * ts;
         const py = tileY * ts;
         const flip = unit.rttFacing > 0;
+        const isBm = unit.vehicleType === 'BM';
 
         if (flip) {
             ctx.save();
@@ -32,16 +33,21 @@ Object.assign(Game.prototype, {
         }
 
         if (!img.width || !img.height) return;
-        const wheels = [
-            { x: 0.216296, y: 0.795863 },
-            { x: 0.396924, y: 0.795863 },
-            { x: 0.622055, y: 0.795863 },
-            { x: 0.798757, y: 0.795863 }
-        ];
-        const clipRX = 0.045812 * w;
-        const clipRY = 0.125899 * h;
-        const dotRX = 0.062173 * w;
-        const dotRY = 0.170863 * h;
+        const wheels = isBm
+            ? [
+                { x: 0.189655, y: 0.790917 },
+                { x: 0.772414, y: 0.790917 }
+            ]
+            : [
+                { x: 0.216296, y: 0.795863 },
+                { x: 0.396924, y: 0.795863 },
+                { x: 0.622055, y: 0.795863 },
+                { x: 0.798757, y: 0.795863 }
+            ];
+        const clipRX = (isBm ? 0.094828 : 0.045812) * w;
+        const clipRY = (isBm ? 0.185477 : 0.125899) * h;
+        const dotRX = (isBm ? 0.057 : 0.062173) * w;
+        const dotRY = (isBm ? 0.112 : 0.170863) * h;
         const angle = unit.rttWheelAngle || 0;
 
         for (const wheel of wheels) {

@@ -27,8 +27,12 @@ window.addEventListener('load', async () => {
             // Техника (названия оставляем прежними)
             BTR_LAZAR: 'assets/soldiers/btr-l.png',
             BTR_CERBER: 'assets/soldiers/btr-c.png',
+            BM_LAZAR: 'assets/soldiers/bm-l.png',
+            BM_CERBER: 'assets/soldiers/bm-c.png',
             WRECK_LAZAR: 'assets/soldiers/wreck-lazar.png',
             WRECK_CERBER: 'assets/soldiers/wreck-cerber.png',
+            WRECK_BM_LAZAR: 'assets/soldiers/wreck-bm-lazar.png',
+            WRECK_BM_CERBER: 'assets/soldiers/wreck-bm-cerber.png',
             TOWER_LAZAR: 'assets/soldiers/tower-lazar.png',
             TOWER_CERBER: 'assets/soldiers/tower-cerber.png',
 

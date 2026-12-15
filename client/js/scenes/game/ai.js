@@ -25,7 +25,10 @@ Object.assign(Game.prototype, {
 
     _enemyAct(enemy) {
         const players = this.map.soldiers.filter(s => s.team === this.playerTeam && !s.isDead);
-        if (players.length === 0) return;
+        if (players.length === 0) {
+            if (this.isCaptureMode) this._enemyCaptureMove(enemy);
+            return;
+        }
 
         if (enemy.weaponType === 'RPG7') {
             const btrs = players.filter(p => p.isVehicle);
@@ -42,13 +45,13 @@ Object.assign(Game.prototype, {
                     enemy.shotsLeft--;
                     return;
                 }
-                if (nearestBtr) {
+                if (nearestBtr && !this.isCaptureMode) {
                     this._moveTowards(enemy, nearestBtr.x, nearestBtr.y, enemy.movePointsLeft);
                     return;
                 }
             }
 
-            if (infantry.length > 0) {
+            if (infantry.length > 0 && !this.isCaptureMode) {
                 const safeTile = this._findSafeTile(enemy, infantry);
                 if (safeTile) {
                     this._moveTowards(enemy, safeTile.x, safeTile.y, enemy.movePointsLeft);
@@ -81,18 +84,24 @@ Object.assign(Game.prototype, {
 
         let nearest = null, nearestDist = Infinity;
         for (const p of players) {
-            if (enemy.weaponType !== 'RPG7' && p.isVehicle) continue;
+            if (!enemy.isVehicle && enemy.weaponType !== 'RPG7' && p.isVehicle) continue;
 
             const d = this._dist(enemy.x, enemy.y, p.x, p.y);
             if (d < nearestDist) { nearestDist = d; nearest = p; }
         }
 
-        if (!nearest) return;
+        if (!nearest) {
+            if (this.isCaptureMode) this._enemyCaptureMove(enemy);
+            return;
+        }
 
         if (enemy.isVehicle) {
-            if (nearestDist <= BTR_STATS.range && enemy.shotsLeft > 0) {
-                this._resolveBtrShot(enemy, nearest);
+            const stats = this._vehicleStats(enemy);
+            if (nearestDist <= stats.range && enemy.shotsLeft > 0) {
+                this._resolveVehicleShot(enemy, nearest);
                 enemy.shotsLeft--;
+            } else if (this.isCaptureMode && this._enemyCaptureMove(enemy)) {
+                // Идём к точке захвата, а не за ближайшим врагом.
             } else {
                 this._moveTowards(enemy, nearest.x, nearest.y, enemy.movePointsLeft);
             }
@@ -122,7 +131,19 @@ Object.assign(Game.prototype, {
             return;
         }
 
+        if (this.isCaptureMode && this._enemyCaptureMove(enemy)) return;
         this._moveTowards(enemy, nearest.x, nearest.y, enemy.movePointsLeft);
+    },
+
+    // Пошаговый ИИ: движение к ближайшей незахваченной точке.
+    _enemyCaptureMove(enemy) {
+        if (!this.isCaptureMode) return false;
+        const objective = this._captureObjectivePoint(enemy);
+        if (!objective) return false;
+        if (!this._captureUnitInZone(objective, enemy)) {
+            this._moveTowards(enemy, objective.x, objective.y, enemy.movePointsLeft);
+        }
+        return true;
     },
 
     _executeRPGShot(attacker, tx, ty) {
@@ -159,8 +180,9 @@ Object.assign(Game.prototype, {
         return bestTile;
     },
 
-    _resolveBtrShot(attacker, target, silent = false, missBonus = 0) {
-        Assets.playSound('SOUND_BTR', 0.7);
+    _resolveVehicleShot(attacker, target, silent = false, missBonus = 0) {
+        const stats = this._vehicleStats(attacker);
+        Assets.playSound(stats.sound, 0.7);
         this.effects.push(new Particle(attacker.x, attacker.y, 'tracer', target.x, target.y));
 
         if (missBonus > 0 && Math.random() < missBonus) return;
@@ -168,13 +190,19 @@ Object.assign(Game.prototype, {
         const targetTile = this.map.getTile(target.x, target.y);
         if (!target.isVehicle && !target.isTower && targetTile && targetTile.type === 'TRENCH' &&
             Math.random() < TRENCH_BONUS.missChance) {
-            if (!silent) this.onMessage('БТР промахнулся по цели в окопе');
+            if (!silent) this.onMessage('Техника промахнулась по цели в окопе');
             return;
         }
 
-        if (target.isVehicle) target.takeDamage(5, 15);
-        else target.takeDamage(5, 99);
-        if (!silent) this.onMessage(`БТР атакует!`);
+        let hpDmg = stats.hpDmg;
+        let armorDmg = stats.armorDmg;
+        // Прежний баланс БТР против БТР.
+        if (target.isVehicle && attacker.vehicleType === 'BTR' && target.vehicleType === 'BTR') {
+            hpDmg = 5;
+            armorDmg = 15;
+        }
+        target.takeDamage(hpDmg, armorDmg);
+        if (!silent) this.onMessage(`${attacker.getLabel ? attacker.getLabel() : 'Техника'} атакует!`);
         this._cleanupDead(); this._checkWin();
     },
 

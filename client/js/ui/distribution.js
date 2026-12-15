@@ -14,31 +14,68 @@ Object.assign(UI, {
         const teamSize = CONFIG.TEAM_SIZES.find(t => t.id === this.currentMapData.teamSize)
             || this.editor.selectedTeamSize || CONFIG.TEAM_SIZES[0];
         this.currentTeamSize = teamSize;
+        if (this.currentMapData.mode === 'CAPTURE') {
+            const error = CaptureMode.validate(this.currentMapData, teamSize);
+            if (error) {
+                this.showModal('Карта не готова', error, [{ label: 'ОК' }]);
+                return;
+            }
+            CaptureMode.ensureRoster(this.currentMapData, teamSize);
+        }
         this.distributeSoldiers = this.currentMapData.soldiers.filter(s => s.team === team && !s.isVehicle && !s.isTower);
         this.selectedDistributeSoldier = null;
-        this.distributeSoldiers.forEach(s => {
-            s.weaponType = 'AK74';
-            s.classType = 'ASSAULT';
-        });
+        this.distributeSoldiers.forEach(s => s.applyWeapon('AK74'));
+        CaptureMode.fillRoles(this.distributeSoldiers, teamSize);
         const enemies = this.currentMapData.soldiers.filter(s => s.team === enemyTeam && !s.isVehicle && !s.isTower);
-        const classes = Object.keys(CLASSES).filter(c => c !== 'COMMANDER');
-        const limitedLeft = { ...(teamSize.weapons || {}) };
-        enemies.forEach(e => {
-            e.applyClass(classes[Math.floor(Math.random() * classes.length)]);
-            const pool = ['AK74', 'MP5'];
-            if ((limitedLeft.MOSIN || 0) > 0) pool.push('MOSIN');
-            if ((limitedLeft.RPG7 || 0) > 0) pool.push('RPG7');
-            const chosen = pool[Math.floor(Math.random() * pool.length)];
-            if (limitedLeft[chosen] !== undefined) limitedLeft[chosen]--;
-            e.applyWeapon(chosen);
-        });
+        CaptureMode.fillRoles(enemies, teamSize);
+        const enemyWeapons = CaptureMode.buildWeaponList(enemies.length, teamSize);
+        enemies.forEach((e, i) => e.applyWeapon(WEAPONS[enemyWeapons[i]] ? enemyWeapons[i] : 'AK74'));
         this.showScreen('distribute');
         this.renderDistributeUI();
+    },
+
+    renderDistributeTeamSize() {
+        const box = document.getElementById('distribute-team-size');
+        if (!box) return;
+        const current = this.currentTeamSize || CONFIG.TEAM_SIZES[0];
+        box.innerHTML = '';
+        CONFIG.TEAM_SIZES.filter(team => team.enabled).forEach(team => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'menu-btn' + (team.id === current.id ? ' active' : '');
+            btn.textContent = team.label;
+            btn.onclick = () => this.changeTeamSize(team);
+            box.appendChild(btn);
+        });
+    },
+
+    changeTeamSize(team) {
+        if (!team || !this.currentMapData) return;
+        if (this.currentTeamSize && team.id === this.currentTeamSize.id) return;
+        this.currentMapData.teamSize = team.id;
+        CaptureMode.syncRoster(this.currentMapData, team);
+        this.startDistribute(this.currentPlayerTeam);
+    },
+
+    autoEquipPlayer() {
+        if (!this.distributeSoldiers || !this.distributeSoldiers.length) return;
+        const teamSize = this.currentTeamSize || this.editor.selectedTeamSize || CONFIG.TEAM_SIZES[0];
+        const shuffled = this.distributeSoldiers.slice().sort(() => Math.random() - 0.5);
+        CaptureMode.fillRoles(shuffled, teamSize);
+        const weaponList = CaptureMode.buildWeaponList(shuffled.length, teamSize);
+        shuffled.forEach((soldier, index) => {
+            const weapon = weaponList[index];
+            soldier.applyWeapon(WEAPONS[weapon] ? weapon : 'AK74');
+        });
+        this.selectedDistributeSoldier = null;
+        this.renderDistributeUI();
+        this.showMessage('Экипировка распределена автоматически');
     },
 
     renderDistributeUI() {
         const body = document.getElementById('distribute-body');
         if(!body) return;
+        this.renderDistributeTeamSize();
         body.innerHTML = '';
         const controls = document.getElementById('distribute-controls');
         if(controls) controls.classList.remove('visible');
@@ -126,8 +163,10 @@ Object.assign(UI, {
         game.onStateChange = () => this.renderGameState(game);
         game.onSoldierSelected = (s) => this.renderSoldierInfo(s);
         game.onMessage = (msg) => this.showMessage(msg);
+        game.onCaptureChange = () => this.renderCaptureInfo(game);
         this.renderGameState(game);
         this.renderSoldierInfo(null);
+        this.renderCaptureInfo(game);
         game.render();
         if (game.isRtt) this.showMessage('RTT: экспериментальный режим');
     }

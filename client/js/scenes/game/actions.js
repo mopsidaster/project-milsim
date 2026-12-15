@@ -38,7 +38,20 @@ Object.assign(Game.prototype, {
                 return;
             }
         }
+        const selected = this.selectedSoldier;
+        if (mode === 'HEAL' && (selected.classType !== 'MEDIC' || !selected.hasMedicCharge)) return;
+        if (mode === 'ENTER' && selected.isVehicle) return;
+        if (mode === 'EXIT' && (!selected.isVehicle || selected.passengers.length === 0)) return;
+        if (mode === 'BINOCULAR' && (selected.classType !== 'SCOUT' || selected.binocularUses <= 0)) return;
         this.actionMode = mode;
+        const hints = {
+            HEAL: 'Выберите раненого союзника в радиусе 3 клеток',
+            ENTER: 'Кликните по союзной технике для посадки',
+            EXIT: 'Кликните по клетке рядом с техникой для высадки',
+            BINOCULAR: 'Кликните по клетке для наблюдения (радиус 4)',
+            SHOOT: 'Кликните по видимому врагу'
+        };
+        if (hints[mode]) this.onMessage(hints[mode]);
         this.onStateChange();
         this.render();
     },

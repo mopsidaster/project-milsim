@@ -13,6 +13,7 @@ const CONFIG = {
     RTT: {
         INFANTRY_SPEED: 4.2,      // клеток в секунду
         BTR_SPEED: 2.8,
+        BM_SPEED: 3.4,
         AI_SPEED_MULT: 0.65,
         ROAD_SPEED_MULT: 1.25,
         FOREST_SPEED_MULT: 0.8,
@@ -25,8 +26,19 @@ const CONFIG = {
             MOSIN: 1.6,
             MP5: 0.75,
             RPG7: 2.8,
-            BTR: 1.4
+            BTR: 1.4,
+            BM: 1.2
         }
+    },
+
+    // Режим «Захват точки»
+    CAPTURE: {
+        BASE_TIME: 180,          // сек. на захват 1 солдатом на карте 32×32
+        WIN_HOLD_TIME: 60,       // сек. удержания всех точек с преимуществом
+        ZONE_RADIUS: 2,          // радиус зоны точки по умолчанию
+        MAX_POINTS_32: 1,        // для карты 32×32 — только одна точка
+        RESPAWN_DELAY: 8,        // сек. до возрождения
+        MIN_TIME: 10             // минимальное время захвата, сек.
     },
 
     MAP_SIZES: [
@@ -39,19 +51,22 @@ const CONFIG = {
     GAME_MODES: [
         { id: 'DM', label: 'Deathmatch', enabled: true },
         { id: 'FRONT', label: 'Линия фронта', enabled: false },
-        { id: 'CAPTURE', label: 'Захват точек', enabled: false },
+        { id: 'CAPTURE', label: 'Захват точек', enabled: true },
     ],
 
     TEAM_SIZES: [
-        { id: 'small', soldiers: 5, btr: 1, label: '5 солдат + 1 БТР', enabled: true,
+        { id: 'small', soldiers: 5, btr: 0, bm: 1, label: '5 солдат + 1 бронемашина', enabled: true,
           roles: { COMMANDER: 1, SCOUT: 1, ASSAULT: 2, MEDIC: 1 },
-          weapons: { RPG7: 1, MOSIN: 2 } },
-        { id: 'medium', soldiers: 8, btr: 1, label: '8 солдат + 1 БТР', enabled: true,
+          weapons: { RPG7: 1, MOSIN: 2 }, soldierRespawns: 3, vehicleRespawns: 1 },
+        { id: 'medium', soldiers: 8, btr: 1, bm: 1, label: '8 солдат + 1 БТР + 1 бронемашина', enabled: true,
           roles: { COMMANDER: 1, SCOUT: 2, ASSAULT: 2, MEDIC: 2, BUILDER: 1 },
-          weapons: { RPG7: 2, MOSIN: 3 } },
-        { id: 'large', soldiers: 10, btr: 2, label: '10 солдат + 2 БТР', enabled: true,
+          weapons: { RPG7: 2, MOSIN: 3 }, soldierRespawns: 2, vehicleRespawns: 2 },
+        { id: 'large', soldiers: 10, btr: 2, bm: 2, label: '10 солдат + 2 БТР + 2 бронемашины', enabled: true,
           roles: { COMMANDER: 1, SCOUT: 2, ASSAULT: 4, MEDIC: 2, BUILDER: 1 },
-          weapons: { RPG7: 2, MOSIN: 4 } },
+          weapons: { RPG7: 2, MOSIN: 4 }, soldierRespawns: 2, vehicleRespawns: 1 },
+        { id: 'squad', soldiers: 12, btr: 2, bm: 2, label: '12 солдат + 2 БТР + 2 бронемашины', enabled: true,
+          roles: { COMMANDER: 1, SCOUT: 2, ASSAULT: 5, MEDIC: 2, BUILDER: 2 },
+          weapons: { RPG7: 2, MOSIN: 5 }, soldierRespawns: 2, vehicleRespawns: 1 },
     ],
 
     DEFAULT_MAP_SIZE: 32,
@@ -79,8 +94,8 @@ const TILE_TYPES = {
 const DEFAULT_TILE = 'GRASS';
 
 const TEAMS = {
-    LAZAR:  { name: 'Lazar',  sprite: 'LAZAR', btrSprite: 'BTR_LAZAR' },
-    CERBER: { name: 'Cerber', sprite: 'CERBER', btrSprite: 'BTR_CERBER' }
+    LAZAR:  { name: 'Lazar',  sprite: 'LAZAR', btrSprite: 'BTR_LAZAR', bmSprite: 'BM_LAZAR' },
+    CERBER: { name: 'Cerber', sprite: 'CERBER', btrSprite: 'BTR_CERBER', bmSprite: 'BM_CERBER' }
 };
 
 const CLASSES = {
@@ -107,6 +122,13 @@ const BTR_STATS = {
     maxHp: 30, maxArmor: 30, visibility: 3,
     weaponName: 'Пулемет БТР', hpDmg: 5, armorDmg: 99, range: 4, sound: 'SOUND_BTR'
 };
+
+const BM_STATS = {
+    maxHp: 10, maxArmor: 15, visibility: 3, capacity: 6,
+    weaponName: 'Легкий пулемет', hpDmg: 4, armorDmg: 6, range: 4, sound: 'SOUND_BTR'
+};
+
+const VEHICLE_TYPES = { BTR: BTR_STATS, BM: BM_STATS };
 
 const BASE_STATS = { hp: 10, armor: 10, visibility: 2 };
 const MORALE_BONUS = { hp: 2, armor: 2 };

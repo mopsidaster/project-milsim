@@ -4,21 +4,27 @@ Object.assign(Game.prototype, {
 
     // ===================== RTT: экспериментальный режим =====================
     _initRttUnits() {
-        this.map.soldiers.forEach(s => {
-            s.rttRenderX = s.x;
-            s.rttRenderY = s.y;
-            s.rttPath = [];
-            s.rttMoveTarget = null;
-            s.rttMove = null;
-            s.rttAttackTarget = null;
-            s.rttCooldown = Math.random() * 0.5;
-            s.rttFacing = -1;
-            s.rttWheelAngle = 0;
-            s.rttThinkTimer = Math.random() * 0.35;
-            s.rttRepathTimer = 0;
-            s.rttBlockedTime = 0;
-            s.rttTacticalTimer = 1 + Math.random() * 2;
-        });
+        this.map.soldiers.forEach(s => this._initRttUnit(s));
+    },
+
+    _initRttUnit(s) {
+        s.rttRenderX = s.x;
+        s.rttRenderY = s.y;
+        s.rttPath = [];
+        s.rttMoveTarget = null;
+        s.rttMove = null;
+        s.rttAttackTarget = null;
+        s.rttCooldown = Math.random() * 0.5;
+        s.rttFacing = -1;
+        s.rttWheelAngle = 0;
+        s.rttThinkTimer = Math.random() * 0.35;
+        s.rttRepathTimer = 0;
+        s.rttBlockedTime = 0;
+        s.rttTacticalTimer = 1 + Math.random() * 2;
+    },
+
+    _vehicleStats(unit) {
+        return (unit && unit.stats) || BTR_STATS;
     },
 
     _getUnitRenderPos(s) {
@@ -29,7 +35,7 @@ Object.assign(Game.prototype, {
     },
 
     _rttRangeOf(unit) {
-        if (unit.isVehicle) return BTR_STATS.range;
+        if (unit.isVehicle) return this._vehicleStats(unit).range;
         if (unit.weaponType === 'RPG7') return WEAPONS.RPG7.range;
         const weapon = WEAPONS[unit.weaponType];
         return weapon ? weapon.range : 3;
@@ -45,7 +51,7 @@ Object.assign(Game.prototype, {
 
     _rttPreferredRange(unit) {
         const maxRange = this._rttEngageRange(unit);
-        if (unit.isVehicle) return Math.min(4, maxRange);
+        if (unit.isVehicle) return Math.min(this._vehicleStats(unit).range, maxRange);
         if (unit.weaponType === 'MP5') return Math.min(2, maxRange);
         if (unit.weaponType === 'AK74') return Math.min(3, maxRange);
         return Math.min(4, maxRange);
@@ -53,7 +59,9 @@ Object.assign(Game.prototype, {
 
     _rttCooldownFor(unit) {
         const cooldowns = CONFIG.RTT.FIRE_COOLDOWNS || {};
-        let cooldown = unit.isVehicle ? (cooldowns.BTR || 1.4) : (cooldowns[unit.weaponType] || 1.0);
+        let cooldown = unit.isVehicle
+            ? (cooldowns[unit.vehicleType || 'BTR'] || 1.4)
+            : (cooldowns[unit.weaponType] || 1.0);
         if (unit.team === this.enemyTeam) {
             cooldown *= CONFIG.RTT.AI_FIRE_COOLDOWN_MULT || 1;
         }
@@ -62,8 +70,7 @@ Object.assign(Game.prototype, {
 
     _rttCanEngage(unit, target) {
         if (!unit || !target || unit.isDead || target.isDead || unit.isTower) return false;
-        if (target.isVehicle && !unit.isVehicle && unit.weaponType !== 'RPG7') return false;
-        return true;
+        return this._canDamageTarget(unit, target);
     },
 
     _rttPointsAt(x, y, unit) {

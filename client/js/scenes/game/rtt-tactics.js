@@ -199,7 +199,7 @@ Object.assign(Game.prototype, {
         this._rttFaceTarget(unit, target);
         const aiMiss = unit.team === this.enemyTeam ? (CONFIG.RTT.AI_MISS_CHANCE || 0) : 0;
         if (unit.isVehicle) {
-            this._resolveBtrShot(unit, target, true, aiMiss);
+            this._resolveVehicleShot(unit, target, true, aiMiss);
         } else if (unit.weaponType === 'RPG7') {
             let tx = target.rttRenderX != null ? target.rttRenderX : target.x;
             let ty = target.rttRenderY != null ? target.rttRenderY : target.y;

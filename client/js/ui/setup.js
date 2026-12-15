@@ -111,15 +111,50 @@ Object.assign(UI, {
                 this.editor.setTool(`SOLDIER_${team}_BTR`);
             };
             teamMenu.appendChild(btrItem);
+            const bmItem = document.createElement('button');
+            bmItem.className = 'tool-btn dropdown-item';
+            bmItem.dataset.type = `SOLDIER_${team}_BM`;
+            bmItem.textContent = 'Бронемашина';
+            bmItem.onclick = (e) => {
+                e.stopPropagation();
+                teamBtn.innerHTML = `<span class="swatch" style="background:${team==='LAZAR'?'#4af':'#f44'}"></span>Бронемашина (${TEAMS[team].name}) ▾`;
+                teamMenu.classList.remove('show');
+                document.querySelectorAll('#tool-list .tool-btn').forEach(b => b.classList.remove('active'));
+                teamBtn.classList.add('active');
+                this.editor.setTool(`SOLDIER_${team}_BM`);
+            };
+            teamMenu.appendChild(bmItem);
             teamContainer.appendChild(teamBtn);
             teamContainer.appendChild(teamMenu);
             list.appendChild(teamContainer);
         });
-        document.addEventListener('click', (e) => {
-            if (!e.target.closest('.dropdown-container')) {
-                document.querySelectorAll('.dropdown-menu').forEach(m => m.classList.remove('show'));
-            }
-        });
+        if (this.editor && this.editor.selectedMode === 'CAPTURE') {
+            const captureHr = document.createElement('hr');
+            list.appendChild(captureHr);
+            const captureLabel = document.createElement('div');
+            captureLabel.style.cssText = 'font-size:12px;text-align:center;color:#888;margin:6px 0;';
+            captureLabel.textContent = 'Захват точки';
+            list.appendChild(captureLabel);
+            [
+                ['CAPTURE_SPAWN', 'Возрождение команды', '#3c9'],
+                ['CAPTURE_VEHICLE_SPAWN', 'Возрождение техники', '#2aa'],
+                ['CAPTURE_POINT', 'Точка захвата', '#fd0']
+            ].forEach(([type, label, color]) => {
+                list.appendChild(this._createToolButton(type, label, color));
+            });
+            const hint = document.createElement('div');
+            hint.style.cssText = 'font-size:10px;color:#777;text-align:center;line-height:1.3;';
+            hint.textContent = 'ЛКМ — поставить/изменить, ПКМ — удалить';
+            list.appendChild(hint);
+        }
+        if (!this._toolsGlobalClickBound) {
+            this._toolsGlobalClickBound = true;
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('.dropdown-container')) {
+                    document.querySelectorAll('.dropdown-menu').forEach(m => m.classList.remove('show'));
+                }
+            });
+        }
     },
 
     _createToolButton(type, label, color) {
@@ -154,11 +189,21 @@ Object.assign(UI, {
                 item.addEventListener('click', () => {
                     const map = Storage.loadMap(name);
                     if (!map) return;
-                    if (!map.soldiers.some(s => s.team === 'LAZAR') || !map.soldiers.some(s => s.team === 'CERBER')) {
+                    if (map.mode === 'CAPTURE') {
+                        const teamSize = this._getMapTeamSizeMeta(map);
+                        const error = CaptureMode.validate(map, teamSize);
+                        if (error) {
+                            this.showModal('Карта не готова', error, [{ label: 'ОК' }]);
+                            return;
+                        }
+                    }
+                    if (map.mode !== 'CAPTURE' &&
+                        (!map.soldiers.some(s => s.team === 'LAZAR') || !map.soldiers.some(s => s.team === 'CERBER'))) {
                         this.showModal('Ошибка', 'На карте должны быть юниты обеих команд!', [{label: 'ОК'}]);
                         return;
                     }
                     this.currentMapName = name; this.currentMapData = map;
+                    if (map.mode === 'CAPTURE') this.selectedPlayMode = 'RTT';
                     this.renderPlayModeSelection();
                     this.showScreen('teamSelect');
                 });
@@ -195,6 +240,7 @@ Object.assign(UI, {
         const resolvedTeamSize = CONFIG.TEAM_SIZES.find(t => t.id === map.teamSize) || teamSize || CONFIG.TEAM_SIZES[0];
         this.showScreen('editor');
         this.editor.setMap(map, name, resolvedMode, resolvedSize, resolvedTeamSize);
+        this._buildTools();
         document.querySelectorAll('#tool-list .tool-btn').forEach(b => b.classList.remove('active'));
         const gb = document.querySelector('#tool-list .tool-btn[data-type="GRASS"]'); if(gb) gb.classList.add('active');
         this.editor.setTool(DEFAULT_TILE);

@@ -25,6 +25,7 @@ class Game {
         this.teamSize = teamSize;
         this.mode = mode;
         this.isRtt = mode === 'RTT';
+        this.isCaptureMode = this.map.mode === 'CAPTURE';
 
         this.turn = 1;
         this.phase = this.isRtt ? 'RTT' : 'PLAYER';
@@ -56,6 +57,13 @@ class Game {
         this.onStateChange = () => {};
         this.onSoldierSelected = () => {};
         this.onMessage = () => {};
+        this.onCaptureChange = () => {};
+
+        if (this.isCaptureMode) {
+            CaptureMode.ensureRoster(this.map, teamSize);
+            this._initCaptureMode();
+            if (this.isRtt) this._initRttUnits();
+        }
 
         if (this.isRtt) this._bindRttInput();
         else this._bindInput();
@@ -97,6 +105,9 @@ class Game {
 
         if (this.isRtt) {
             if (this._updateRtt(Math.min(dt, 0.1))) needsRender = true;
+        }
+        if (this.capture) {
+            if (this._updateCapture(Math.min(dt, 0.1))) needsRender = true;
         }
 
         for (let i = this.effects.length - 1; i >= 0; i--) {

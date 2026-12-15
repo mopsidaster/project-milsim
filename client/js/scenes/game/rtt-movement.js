@@ -50,7 +50,9 @@ Object.assign(Game.prototype, {
                     else if (tile.type === 'FOREST') terrainMult = CONFIG.RTT.FOREST_SPEED_MULT;
                     else if (tile.type === 'TRENCH') terrainMult = CONFIG.RTT.TRENCH_SPEED_MULT;
                 }
-                let baseSpeed = unit.isVehicle ? CONFIG.RTT.BTR_SPEED : CONFIG.RTT.INFANTRY_SPEED;
+                let baseSpeed = unit.isVehicle
+                    ? (unit.vehicleType === 'BM' ? CONFIG.RTT.BM_SPEED : CONFIG.RTT.BTR_SPEED)
+                    : CONFIG.RTT.INFANTRY_SPEED;
                 if (unit.team === this.enemyTeam) baseSpeed *= CONFIG.RTT.AI_SPEED_MULT || 1;
                 const duration = Math.max(0.05, 1 / (baseSpeed * terrainMult));
                 unit.rttMove = {
@@ -133,6 +135,9 @@ Object.assign(Game.prototype, {
             let target = unit.rttAttackTarget;
             if (target && (target.isDead || !this.map.soldiers.includes(target) ||
                 (unit.team === this.playerTeam && !this.visibleEnemies.has(target.id)) ||
+                (this.isCaptureMode && unit.team === this.enemyTeam &&
+                    (!this.aiVisibleEnemies.has(target.id) ||
+                     this._rttUnitDistance(unit, target) > this._rttEngageRange(unit))) ||
                 !this._rttCanEngage(unit, target))) {
                 unit.rttAttackTarget = null;
                 unit.rttPath = [];
@@ -142,11 +147,23 @@ Object.assign(Game.prototype, {
             if (unit.team === this.enemyTeam && !target &&
                 !unit.rttMove && (!unit.rttPath || unit.rttPath.length === 0) &&
                 unit.rttThinkTimer <= 0) {
-                const chosen = this._rttChooseTarget(unit, {});
-                if (chosen) {
-                    unit.rttAttackTarget = chosen;
-                    target = chosen;
-                    unit.rttRepathTimer = 0;
+                if (this.isCaptureMode) {
+                    // В захвате приоритет — точки; стреляем только по видимым в радиусе.
+                    const chosen = this._rttChooseTarget(unit, { onlyAiVisible: true, inRange: true });
+                    if (chosen) {
+                        unit.rttAttackTarget = chosen;
+                        target = chosen;
+                        unit.rttRepathTimer = 0;
+                    } else {
+                        this._rttAssignCaptureObjective(unit);
+                    }
+                } else {
+                    const chosen = this._rttChooseTarget(unit, {});
+                    if (chosen) {
+                        unit.rttAttackTarget = chosen;
+                        target = chosen;
+                        unit.rttRepathTimer = 0;
+                    }
                 }
                 unit.rttThinkTimer = 0.35 + Math.random() * 0.35;
             }

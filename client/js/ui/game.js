@@ -9,12 +9,14 @@ Object.assign(UI, {
         const actionContainer = document.getElementById('action-buttons');
         const btnEndTurn = document.getElementById('btn-end-turn');
         const rttHint = document.getElementById('rtt-hint');
+        const hotkeyHint = document.getElementById('turn-hotkey-hint');
 
         if (game.isRtt) {
             if (actionsTitle) actionsTitle.style.display = 'none';
             if (actionContainer) actionContainer.style.display = 'none';
             if (btnEndTurn) btnEndTurn.style.display = 'none';
             if (rttHint) rttHint.style.display = 'block';
+            if (hotkeyHint) hotkeyHint.style.display = 'none';
             if (turnInfo) {
                 turnInfo.style.color = '#9f9';
                 if (game.phase === 'GAME_OVER') turnInfo.textContent = 'RTT • игра завершена';
@@ -32,6 +34,7 @@ Object.assign(UI, {
         if (actionContainer) actionContainer.style.display = '';
         if (btnEndTurn) btnEndTurn.style.display = '';
         if (rttHint) rttHint.style.display = 'none';
+        if (hotkeyHint) hotkeyHint.style.display = game.phase === 'PLAYER' ? '' : 'none';
         if (turnInfo) turnInfo.style.color = '';
 
         if (game.phase === 'GAME_OVER') {
@@ -73,6 +76,7 @@ Object.assign(UI, {
         if (!s) { box.innerHTML = '<div class="info-empty">Выберите юнита</div>'; return; }
         const isEnemy = window.currentGameInstance && s.team !== window.currentGameInstance.playerTeam;
         const rtt = !!(window.currentGameInstance && window.currentGameInstance.isRtt);
+        const capture = !!(window.currentGameInstance && window.currentGameInstance.isCaptureMode);
         if (s.isTower) {
             box.innerHTML = `
                 <div class="info-title" style="color:${isEnemy ? '#f88' : '#9f9'}">${isEnemy ? 'ВРАЖЕСКАЯ ВЫШКА' : 'ВАША ВЫШКА'}</div>
@@ -83,11 +87,13 @@ Object.assign(UI, {
             return;
         }
         if (s.isVehicle) {
+            const vehicleLabel = s.getLabel ? s.getLabel() : 'БТР';
             box.innerHTML = `
-                <div class="info-title" style="color:${isEnemy ? '#f88' : '#9f9'}">${isEnemy ? 'ВРАЖЕСКИЙ БТР' : 'ВАШ БТР'}</div>
+                <div class="info-title" style="color:${isEnemy ? '#f88' : '#9f9'}">${isEnemy ? 'ВРАЖЕСКАЯ' : 'ВАША'} ${vehicleLabel.toUpperCase()}</div>
                 <div class="info-line"><span class="label">HP:</span><span class="value">${s.hp} / ${s.maxHp}</span></div>
                 <div class="info-line"><span class="label">Броня:</span><span class="value">${s.armor} / ${s.maxArmor}</span></div>
-                <div class="info-line"><span class="label">Пассажиры:</span><span class="value">${s.passengers.length}</span></div>
+                <div class="info-line"><span class="label">Пассажиры:</span><span class="value">${s.passengers.length}${Number.isFinite(s.capacity) ? ' / ' + s.capacity : ''}</span></div>
+                ${capture ? `<div class="info-line"><span class="label">Возрождения:</span><span class="value">${s.respawnsLeft != null ? s.respawnsLeft : 0}</span></div>` : ''}
                 <hr style="border-color:#333; margin:4px 0;">
                 ${rtt
                     ? `<div class="info-line"><span class="label">Режим:</span><span class="value">RTT (реальное время)</span></div>`
@@ -111,17 +117,70 @@ Object.assign(UI, {
                 : `<div class="info-line"><span class="label">Шаги:</span><span class="value">${s.movePointsLeft} / ${CONFIG.MOVE_POINTS}</span></div>
                    <div class="info-line"><span class="label">Выстрелы:</span><span class="value">${s.shotsLeft} / ${CONFIG.SHOTS_PER_TURN}</span></div>`}
             ${s.classType === 'SCOUT' ? `<div class="info-line"><span class="label">Бинокль:</span><span class="value">${s.binocularUses} / ${CONFIG.BINOCULAR_USES}</span></div>` : ''}
+            ${capture ? `<div class="info-line"><span class="label">Возрождения:</span><span class="value">${s.respawnsLeft != null ? s.respawnsLeft : 0}</span></div>` : ''}
             ${s.inTrench ? `<div class="info-line"><span class="label">Укрытие:</span><span class="value">Окоп (+2 HP, +2 броня)</span></div>` : ''}
         `;
     },
 
-    showGameOver(win) {
+    renderCaptureInfo(game) {
+        const box = document.getElementById('capture-info');
+        if (!box) return;
+        if (!game || !game.capture) {
+            box.style.display = 'none';
+            box.innerHTML = '';
+            return;
+        }
+        box.style.display = 'block';
+        const capture = game.capture;
+        const teamColor = t => t === 'LAZAR' ? '#4af' : t === 'CERBER' ? '#f44' : '#999';
+        let html = '<div class="capture-title">Захват точек</div>';
+        if (!capture.points.length) {
+            html += '<div class="capture-point-meta">Нет точек захвата</div>';
+        }
+        capture.points.forEach(p => {
+            const counts = game._captureCounts(p);
+            const ownerText = p.owner ? TEAMS[p.owner].name : 'Нейтральна';
+            const progressTeam = p.capturingTeam || p.owner;
+            const pct = Math.max(0, Math.min(100, Math.round((p.progress || 0) * 100)));
+            html += `<div class="capture-point">
+                <div class="capture-point-head">
+                    <span style="color:${teamColor(p.owner)}">${this.escapeHtml(p.name)}</span>
+                    <span style="color:${teamColor(p.owner)}">${ownerText}</span>
+                </div>
+                <div class="capture-point-meta">${TEAMS.LAZAR.name}: ${counts.LAZAR} · ${TEAMS.CERBER.name}: ${counts.CERBER}</div>`;
+            if (p.progress > 0 && p.capturingTeam) {
+                html += `<div class="capture-bar"><div style="width:${pct}%;background:${teamColor(progressTeam)}"></div></div>
+                    <div class="capture-point-meta">Захват: ${pct}% (${TEAMS[p.capturingTeam].name})</div>`;
+            }
+            html += '</div>';
+        });
+        if (capture.winTeam) {
+            const remaining = Math.max(0, CONFIG.CAPTURE.WIN_HOLD_TIME - capture.winTimer);
+            const pct = Math.max(0, Math.min(100, (capture.winTimer / CONFIG.CAPTURE.WIN_HOLD_TIME) * 100));
+            html += `<div class="capture-win" style="color:${teamColor(capture.winTeam)}">Удержание: ${remaining.toFixed(1)} с</div>
+                <div class="capture-bar"><div style="width:${pct}%;background:${teamColor(capture.winTeam)}"></div></div>`;
+        } else {
+            html += `<div class="capture-win dim">Все точки + преимущество ${CONFIG.CAPTURE.WIN_HOLD_TIME} с</div>`;
+        }
+        box.innerHTML = html;
+    },
+
+    showGameOver(win, reason = null) {
         const overlay = document.getElementById('game-overlay');
         const title = document.getElementById('overlay-title');
         const desc = document.getElementById('overlay-desc');
         if(overlay && title && desc) {
-            if (win) { title.textContent = 'ПОБЕДА'; title.style.color = '#9f9'; desc.textContent = 'Вражеская команда уничтожена.'; }
-            else { title.textContent = 'ПОРАЖЕНИЕ'; title.style.color = '#f88'; desc.textContent = 'Ваша команда уничтожена.'; }
+            if (reason === 'capture') {
+                title.textContent = win ? 'ПОБЕДА' : 'ПОРАЖЕНИЕ';
+                title.style.color = win ? '#9f9' : '#f88';
+                desc.textContent = win
+                    ? 'Все точки захвачены, преимущество удержано.'
+                    : 'Противник удержал все точки захвата.';
+            } else if (win) {
+                title.textContent = 'ПОБЕДА'; title.style.color = '#9f9'; desc.textContent = 'Вражеская команда уничтожена.';
+            } else {
+                title.textContent = 'ПОРАЖЕНИЕ'; title.style.color = '#f88'; desc.textContent = 'Ваша команда уничтожена.';
+            }
             overlay.classList.add('active');
         }
     },
@@ -150,6 +209,9 @@ Object.assign(UI, {
 
         const btnFinishDistribute = document.getElementById('btn-finish-distribute');
         if(btnFinishDistribute) btnFinishDistribute.addEventListener('click', () => this.finishDistribute());
+
+        const btnAutoDistribute = document.getElementById('btn-auto-distribute');
+        if(btnAutoDistribute) btnAutoDistribute.addEventListener('click', () => this.autoEquipPlayer());
 
         const btnCancelDistribute = document.getElementById('btn-cancel-distribute');
         if(btnCancelDistribute) btnCancelDistribute.addEventListener('click', () => this.showScreen('menu'));

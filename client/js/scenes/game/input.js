@@ -4,10 +4,39 @@ Object.assign(Game.prototype, {
 
     _bindKeyboard() {
         this._onKeyDown = (e) => {
+            const modal = document.getElementById('modal-overlay');
+            if (modal && modal.classList.contains('active')) return;
+            const active = document.activeElement;
+            if (active && ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName)) return;
             if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') this.keys.w = true;
             if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') this.keys.s = true;
             if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') this.keys.a = true;
             if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') this.keys.d = true;
+
+            if (e.key === 'Escape') {
+                if (this.isRtt) {
+                    if ((this.selectedUnits && this.selectedUnits.length) || this.selectedSoldier) {
+                        this.selectedUnits = [];
+                        this.selectedSoldier = null;
+                        this.onSoldierSelected(null);
+                        this.onStateChange();
+                        this.render();
+                    }
+                } else if (this.phase === 'PLAYER' && this.selectedSoldier) {
+                    this.selectedSoldier = null;
+                    this.actionMode = 'MOVE';
+                    this.onSoldierSelected(null);
+                    this.onStateChange();
+                    this.render();
+                }
+                return;
+            }
+
+            if (!this.isRtt && this.phase === 'PLAYER' && (e.key === 'Enter' || e.code === 'Space')) {
+                if (active && active.tagName === 'BUTTON') return;
+                e.preventDefault();
+                this.endPlayerTurn();
+            }
         };
         this._onKeyUp = (e) => {
             if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') this.keys.w = false;
@@ -117,6 +146,31 @@ Object.assign(Game.prototype, {
             return;
         }
 
+        // Действия, которым нужна цель, обрабатываем до переключения юнитов.
+        if (this.selectedSoldier && this.actionMode === 'HEAL') {
+            this._handleHeal(this.selectedSoldier, clicked, x, y);
+            return;
+        }
+
+        if (this.selectedSoldier && this.actionMode === 'ENTER') {
+            if (clicked && clicked.isVehicle && clicked.team === this.playerTeam) {
+                this._enterVehicle(this.selectedSoldier, clicked);
+            } else {
+                this.onMessage('Выберите союзную технику');
+            }
+            return;
+        }
+
+        if (this.selectedSoldier && this.actionMode === 'EXIT') {
+            this._handleExit(this.selectedSoldier, x, y);
+            return;
+        }
+
+        if (this.selectedSoldier && this.actionMode === 'BINOCULAR') {
+            this._handleBinocular(this.selectedSoldier, x, y);
+            return;
+        }
+
         if (clicked && clicked.isTower && this.actionMode === 'MOVE') {
             if (clicked.team === this.enemyTeam && !this.visibleEnemies.has(clicked.id)) return;
             this.selectedSoldier = null;
@@ -127,12 +181,7 @@ Object.assign(Game.prototype, {
             return;
         }
 
-        if (this.selectedSoldier && !this.selectedSoldier.isVehicle &&
-            clicked && clicked.isVehicle && clicked.team === this.playerTeam) {
-            this._enterVehicle(this.selectedSoldier, clicked);
-            return;
-        }
-
+        // Клик по союзному юниту (включая технику) только переключает выделение.
         if (clicked && clicked.team === this.playerTeam) {
             if (this.selectedSoldier === clicked) return;
             this.selectedSoldier = clicked;
@@ -146,41 +195,6 @@ Object.assign(Game.prototype, {
         if (!this.selectedSoldier) {
             if (clicked && clicked.team === this.enemyTeam && this.visibleEnemies.has(clicked.id)) {
                 this.onSoldierSelected(clicked);
-            }
-            return;
-        }
-
-        if (this.actionMode === 'ENTER') {
-            if (clicked && clicked.isVehicle && clicked.team === this.playerTeam) this._enterVehicle(this.selectedSoldier, clicked);
-            else this.onMessage('Выберите союзный БТР');
-            return;
-        }
-
-        if (this.actionMode === 'EXIT') {
-            if (this.selectedSoldier.isVehicle && this.selectedSoldier.passengers.length > 0) {
-                const v = this.selectedSoldier;
-                const spots = [{x: v.x - 1, y: v.y}, {x: v.x + 2, y: v.y}, {x: v.x, y: v.y - 1}, {x: v.x + 1, y: v.y - 1}, {x: v.x, y: v.y + 1}, {x: v.x + 1, y: v.y + 1}];
-                let targetSpot = null;
-                for (let spot of spots) {
-                    if (spot.x === x && spot.y === y) {
-                        const t = this.map.getTile(spot.x, spot.y);
-                        if (t && t.passable && !this.map.getSoldierAt(spot.x, spot.y)) { targetSpot = spot; break; }
-                    }
-                }
-                if (!targetSpot) {
-                    for (let spot of spots) {
-                        const t = this.map.getTile(spot.x, spot.y);
-                        if (t && t.passable && !this.map.getSoldierAt(spot.x, spot.y)) { targetSpot = spot; break; }
-                    }
-                }
-                if (targetSpot) {
-                    const p = v.passengers.pop();
-                    p.x = targetSpot.x; p.y = targetSpot.y; p.isDead = false;
-                    this.map.addSoldier(p);
-                    this._updateMorale();
-                    this._updateVisibility(); this.onMessage('Высадка'); this.actionMode = 'MOVE'; this.onStateChange(); this.render(); return;
-                }
-                this.onMessage('Нет места');
             }
             return;
         }
@@ -225,8 +239,8 @@ Object.assign(Game.prototype, {
                 if (dist > WEAPONS.RPG7.range) { this.onMessage('Далеко'); return; }
                 this._executeRPGShot(this.selectedSoldier, x, y);
             } else if (this.selectedSoldier.isVehicle) {
-                if (dist > BTR_STATS.range) { this.onMessage('Далеко'); return; }
-                this._resolveBtrShot(this.selectedSoldier, clicked);
+                if (dist > this._vehicleStats(this.selectedSoldier).range) { this.onMessage('Далеко'); return; }
+                this._resolveVehicleShot(this.selectedSoldier, clicked);
             } else {
                 const weapon = WEAPONS[this.selectedSoldier.weaponType];
                 if (dist > weapon.range) { this.onMessage('Далеко'); return; }
@@ -235,31 +249,105 @@ Object.assign(Game.prototype, {
             this.selectedSoldier.shotsLeft--; this.actionMode = 'MOVE'; this.onStateChange(); this.render(); return;
         }
 
-        if (this.actionMode === 'HEAL') {
-            if (!clicked || clicked.team !== this.playerTeam || clicked.isTower) return;
-            const medic = this.selectedSoldier;
-            if (medic.classType !== 'MEDIC' || !medic.hasMedicCharge) return;
-            if (this._dist(medic.x, medic.y, x, y) > 3) return;
-            clicked.hp = clicked.maxHp; medic.hasMedicCharge = false;
-            this.actionMode = 'MOVE'; this.onMessage('Вылечен'); this.onStateChange(); this.render(); return;
-        }
+    },
 
-        if (this.actionMode === 'BINOCULAR') {
-            const scout = this.selectedSoldier;
-            if (scout.classType !== 'SCOUT' || scout.binocularUses <= 0) return;
-            if (this._dist(scout.x, scout.y, x, y) > 4) return;
-            for (let dx = -4; dx <= 4; dx++) for (let dy = -4; dy <= 4; dy++) this.tempVisibleTiles.set(`${x + dx},${y + dy}`, 2);
-            scout.binocularUses--; this.actionMode = 'MOVE';
-            this.onMessage('Разведано'); this._updateVisibility(); this.onStateChange(); this.render(); return;
+    _handleHeal(medic, target, x, y) {
+        if (!target || target.team !== this.playerTeam || target.isTower) {
+            this.onMessage('Выберите союзника');
+            return;
         }
+        if (medic.classType !== 'MEDIC' || !medic.hasMedicCharge) {
+            this.actionMode = 'MOVE';
+            this.onStateChange();
+            this.render();
+            return;
+        }
+        if (this._dist(medic.x, medic.y, x, y) > 3) {
+            this.onMessage('Далеко');
+            return;
+        }
+        if (target.hp >= target.maxHp) {
+            this.onMessage('Цель не ранена');
+            return;
+        }
+        target.hp = target.maxHp;
+        medic.hasMedicCharge = false;
+        this.actionMode = 'MOVE';
+        this.onMessage('Вылечен');
+        this.onStateChange();
+        this.render();
+    },
+
+    _handleExit(vehicle, x, y) {
+        if (!vehicle.isVehicle || vehicle.passengers.length === 0) return;
+        const spots = [
+            { x: vehicle.x - 1, y: vehicle.y },
+            { x: vehicle.x + 2, y: vehicle.y },
+            { x: vehicle.x, y: vehicle.y - 1 },
+            { x: vehicle.x + 1, y: vehicle.y - 1 },
+            { x: vehicle.x, y: vehicle.y + 1 },
+            { x: vehicle.x + 1, y: vehicle.y + 1 }
+        ];
+        let targetSpot = null;
+        for (const spot of spots) {
+            if (spot.x === x && spot.y === y) {
+                const t = this.map.getTile(spot.x, spot.y);
+                if (t && t.passable && !this.map.getSoldierAt(spot.x, spot.y)) { targetSpot = spot; break; }
+            }
+        }
+        if (!targetSpot) {
+            for (const spot of spots) {
+                const t = this.map.getTile(spot.x, spot.y);
+                if (t && t.passable && !this.map.getSoldierAt(spot.x, spot.y)) { targetSpot = spot; break; }
+            }
+        }
+        if (!targetSpot) {
+            this.onMessage('Нет места');
+            return;
+        }
+        const p = vehicle.passengers.pop();
+        p.x = targetSpot.x;
+        p.y = targetSpot.y;
+        p.isDead = false;
+        p.isPassenger = false;
+        this.map.addSoldier(p);
+        this._updateMorale();
+        this._updateVisibility();
+        this.onMessage('Высадка');
+        this.actionMode = 'MOVE';
+        this.onStateChange();
+        this.render();
+    },
+
+    _handleBinocular(scout, x, y) {
+        if (scout.classType !== 'SCOUT' || scout.binocularUses <= 0) return;
+        if (this._dist(scout.x, scout.y, x, y) > 4) {
+            this.onMessage('Далеко');
+            return;
+        }
+        for (let dx = -4; dx <= 4; dx++) {
+            for (let dy = -4; dy <= 4; dy++) {
+                this.tempVisibleTiles.set(`${x + dx},${y + dy}`, 2);
+            }
+        }
+        scout.binocularUses--;
+        this.actionMode = 'MOVE';
+        this.onMessage('Разведано');
+        this._updateVisibility();
+        this.onStateChange();
+        this.render();
     },
 
     _enterVehicle(soldier, vehicle) {
         if (soldier.isVehicle) { this.onMessage('Только пехота'); return; }
+        if (Number.isFinite(vehicle.capacity) && vehicle.passengers.length >= vehicle.capacity) {
+            this.onMessage('В технике нет мест');
+            return;
+        }
         const dist1 = this._dist(soldier.x, soldier.y, vehicle.x, vehicle.y);
         const dist2 = this._dist(soldier.x, soldier.y, vehicle.x + 1, vehicle.y);
         if (Math.min(dist1, dist2) > 1) { this.onMessage('Далеко'); return; }
-        soldier.isDead = true; vehicle.passengers.push(soldier);
+        soldier.isDead = true; soldier.isPassenger = true; vehicle.passengers.push(soldier);
         this.selectedSoldier = vehicle; this.onSoldierSelected(vehicle);
         this.actionMode = 'MOVE'; this._cleanupDead(); this.onMessage('Посадка'); this.onStateChange(); this.render();
     }

@@ -108,8 +108,8 @@ Object.assign(UI, {
     async addFriend(id) {
         try {
             await API.addFriend(id);
-            alert('Заявка отправлена!');
-        } catch (e) { alert(e.message); }
+            this.showAlert('Готово', 'Заявка отправлена!');
+        } catch (e) { this.showAlert('Ошибка', e.message); }
     },
 
     async acceptFriendRequest(friendId) {
@@ -117,14 +117,14 @@ Object.assign(UI, {
             await API.acceptFriend(friendId);
             await this.loadFriends();
             this.loadConversations();
-        } catch (e) { alert(e.message); }
+        } catch (e) { this.showAlert('Ошибка', e.message); }
     },
 
     async rejectFriendRequest(friendId) {
         try {
             await API.rejectFriend(friendId);
             await this.loadFriends();
-        } catch (e) { alert(e.message); }
+        } catch (e) { this.showAlert('Ошибка', e.message); }
     },
 
     _bindFriendSearchEvents() {

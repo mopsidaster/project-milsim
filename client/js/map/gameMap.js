@@ -1,11 +1,12 @@
 class GameMap {
-    constructor(width = CONFIG.MAP_WIDTH, height = CONFIG.MAP_HEIGHT) {
+    constructor(width = CONFIG.DEFAULT_MAP_SIZE, height = CONFIG.DEFAULT_MAP_SIZE) {
         this.width = width;
         this.height = height;
         this.tiles = [];
         this.soldiers = [];
         this.mode = CONFIG.DEFAULT_MODE;
         this.teamSize = CONFIG.DEFAULT_TEAM_SIZE;
+        this.capture = { spawns: [], vehicleSpawns: [], points: [] };
 
         for (let x = 0; x < width; x++) {
             this.tiles[x] = [];
@@ -75,6 +76,7 @@ class GameMap {
             height: this.height,
             mode: this.mode,
             teamSize: this.teamSize,
+            capture: this.capture || { spawns: [], vehicleSpawns: [], points: [] },
             tiles: this.tiles.map(col => col.map(t => (
                 t.variant == null ? t.type : { type: t.type, variant: t.variant }
             ))),
@@ -87,7 +89,8 @@ class GameMap {
                     y: s.y,
                     classType: s.classType,
                     weaponType: s.weaponType,
-                    isVehicle: s.isVehicle === true // Явно приводим к boolean
+                    isVehicle: s.isVehicle === true, // Явно приводим к boolean
+                    vehicleType: s.isVehicle ? (s.vehicleType || 'BTR') : undefined
                 };
             })
         };
@@ -95,8 +98,8 @@ class GameMap {
 
     static fromJSON(data) {
         // Создаем карту (если данных нет, берем размеры по умолчанию)
-        const w = data.width || CONFIG.MAP_WIDTH;
-        const h = data.height || CONFIG.MAP_HEIGHT;
+        const w = data.width || CONFIG.DEFAULT_MAP_SIZE;
+        const h = data.height || CONFIG.DEFAULT_MAP_SIZE;
         const map = new GameMap(w, h);
 
         // Условия карты (режим и размер команды)
@@ -107,6 +110,29 @@ class GameMap {
         const teamSizeObj = CONFIG.TEAM_SIZES.find(t => t.id === teamSize);
         if (w >= 64 && teamSizeObj && teamSizeObj.soldiers < 8) teamSize = 'medium';
         map.teamSize = teamSize;
+
+        // Данные режима «Захват точки»
+        if (data.capture && typeof data.capture === 'object') {
+            map.capture.spawns = Array.isArray(data.capture.spawns)
+                ? data.capture.spawns.filter(s => s && Number.isInteger(s.x) && Number.isInteger(s.y) &&
+                    (s.team === 'LAZAR' || s.team === 'CERBER'))
+                    .map(s => ({ team: s.team, x: s.x, y: s.y }))
+                : [];
+            map.capture.vehicleSpawns = Array.isArray(data.capture.vehicleSpawns)
+                ? data.capture.vehicleSpawns.filter(s => s && Number.isInteger(s.x) && Number.isInteger(s.y) &&
+                    (s.team === 'LAZAR' || s.team === 'CERBER'))
+                    .map(s => ({ team: s.team, x: s.x, y: s.y }))
+                : [];
+            map.capture.points = Array.isArray(data.capture.points)
+                ? data.capture.points.filter(p => p && Number.isInteger(p.x) && Number.isInteger(p.y))
+                    .map((p, index) => ({
+                        id: p.id || `cp_${index}`,
+                        name: typeof p.name === 'string' && p.name.trim() ? p.name.trim() : `Точка ${index + 1}`,
+                        x: p.x, y: p.y,
+                        zone: Number.isFinite(p.zone) ? Math.max(1, Math.min(6, Math.round(p.zone))) : CONFIG.CAPTURE.ZONE_RADIUS
+                    }))
+                : [];
+        }
 
         // 1. Восстанавливаем тайлы
         if (data.tiles && Array.isArray(data.tiles)) {
@@ -137,7 +163,8 @@ class GameMap {
                 const isVeh = sData.isVehicle === true || sData.isBtr === true;
 
                 if (isVeh) {
-                    const v = new Vehicle(sData.id || Date.now(), sData.team, sData.x, sData.y);
+                    const v = new Vehicle(sData.id || Date.now(), sData.team, sData.x, sData.y,
+                        sData.vehicleType === 'BM' ? 'BM' : 'BTR');
                     map.addSoldier(v);
                 } else {
                     const s = new Soldier(sData.id || Date.now(), sData.team, sData.x, sData.y);

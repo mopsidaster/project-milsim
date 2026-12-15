@@ -271,7 +271,26 @@ h3 { font-size: 14px; letter-spacing: 2px; color: #9f9; margin-bottom: 10px; }
 .modal-overlay.active { display: flex; animation: fadeIn 0.2s ease-out; }
 .modal-window { background: #1a1a1a; border: 2px solid #444; border-radius: 8px; padding: 24px 32px; min-width: 320px; max-width: 600px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.7); animation: slideUp 0.3s ease-out; }
 .modal-window h2 { color: #9f9; margin-bottom: 12px; font-size: 22px; letter-spacing: 2px; }
-.modal-window p { color: #ccc; margin-bottom: 24px; font-size: 15px; line-height: 1.5; }
+.modal-window p, .modal-window .modal-text { color: #ccc; margin-bottom: 24px; font-size: 15px; line-height: 1.5; }
+.modal-description { margin-bottom: 16px; }
+.modal-form { display: flex; flex-direction: column; gap: 12px; text-align: left; margin-bottom: 4px; }
+.modal-field { display: flex; flex-direction: column; gap: 6px; color: #9f9; font-size: 13px; }
+.modal-field input, .modal-field select, .modal-field textarea {
+    width: 100%;
+    padding: 10px;
+    background: #222;
+    border: 1px solid #444;
+    color: #fff;
+    border-radius: 4px;
+    font-family: inherit;
+    font-size: 14px;
+    box-sizing: border-box;
+}
+.modal-field input:focus, .modal-field select:focus, .modal-field textarea:focus { outline: none; border-color: #9f9; }
+.modal-field select { cursor: pointer; }
+.modal-field select option { background: #222; color: #fff; }
+.modal-hint { color: #888; font-size: 11px; }
+.modal-error { color: #f88; font-size: 13px; min-height: 0; margin: 10px 0 0; white-space: pre-wrap; text-align: left; }
 .modal-btn-danger { border-color: #f44 !important; color: #f44 !important; }
 .modal-btn-danger:hover { background: #3a1a1a !important; }
 
@@ -350,3 +369,25 @@ textarea { cursor: text; }
 /* Элементы панели редактора не должны сжиматься по вертикали */
 #editor-sidebar { max-height: calc(100vh - 90px); flex-shrink: 0; }
 #editor-sidebar > * { flex-shrink: 0; }
+
+/* Панель режима «Захват точки» */
+#capture-info {
+    width: 100%;
+    margin-top: 8px;
+    padding: 8px;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid #333;
+    border-radius: 4px;
+    font-size: 11px;
+    color: #ccc;
+    box-sizing: border-box;
+}
+.capture-title { color: #9f9; font-size: 12px; font-weight: bold; text-align: center; margin-bottom: 6px; }
+.capture-point { margin-bottom: 7px; padding-bottom: 5px; border-bottom: 1px solid #2b2b2b; }
+.capture-point:last-child { border-bottom: none; }
+.capture-point-head { display: flex; justify-content: space-between; gap: 6px; font-weight: bold; margin-bottom: 2px; }
+.capture-point-meta { color: #999; line-height: 1.35; }
+.capture-bar { height: 5px; background: #222; border-radius: 3px; overflow: hidden; margin: 3px 0; }
+.capture-bar > div { height: 100%; transition: width 0.15s linear; }
+.capture-win { font-size: 11px; font-weight: bold; text-align: center; margin-top: 4px; }
+.capture-win.dim { color: #888; font-weight: normal; }

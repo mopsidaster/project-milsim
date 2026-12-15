@@ -71,7 +71,7 @@ Object.assign(Game.prototype, {
             let radius = 3;
             let color = 'rgba(255, 255, 80, 0.15)';
             if (this.actionMode === 'SHOOT') {
-                radius = s.isVehicle ? BTR_STATS.range : (s.weaponType === 'RPG7' ? 5 : WEAPONS[s.weaponType].range);
+                radius = s.isVehicle ? this._vehicleStats(s).range : (s.weaponType === 'RPG7' ? 5 : WEAPONS[s.weaponType].range);
                 color = 'rgba(255, 80, 80, 0.15)';
             } else if (this.actionMode === 'HEAL') { radius = 3; color = 'rgba(80, 180, 255, 0.15)'; }
             else if (this.actionMode === 'BINOCULAR') { radius = 4; color = 'rgba(255, 255, 80, 0.15)'; }
@@ -92,7 +92,9 @@ Object.assign(Game.prototype, {
 
         // 4. Сгоревшая техника
         this.wrecks.forEach(w => {
-            const wreckImg = Assets.getImage(w.team === 'LAZAR' ? 'WRECK_LAZAR' : 'WRECK_CERBER');
+            const baseKey = w.team === 'LAZAR' ? 'WRECK_LAZAR' : 'WRECK_CERBER';
+            const bmKey = w.team === 'LAZAR' ? 'WRECK_BM_LAZAR' : 'WRECK_BM_CERBER';
+            const wreckImg = (w.vehicleType === 'BM' ? (Assets.getImage(bmKey) || Assets.getImage(baseKey)) : Assets.getImage(baseKey));
             if (wreckImg) {
                 ctx.drawImage(wreckImg, w.x * ts, w.y * ts, ts * 2, ts);
             } else {
@@ -111,7 +113,7 @@ Object.assign(Game.prototype, {
                 if (s.isTower) {
                     spriteKey = s.team === 'LAZAR' ? 'TOWER_LAZAR' : 'TOWER_CERBER';
                 } else if (s.isVehicle) {
-                    spriteKey = s.team === 'LAZAR' ? 'BTR_LAZAR' : 'BTR_CERBER';
+                    spriteKey = s.spriteKey ? s.spriteKey() : (s.team === 'LAZAR' ? 'BTR_LAZAR' : 'BTR_CERBER');
                 } else {
                     const tile = this.map.getTile(Math.floor(pos.x), Math.floor(pos.y));
                     if (tile.type === 'FOREST') spriteKey = s.team === 'LAZAR' ? 'L_IN_FOREST' : 'C_IN_FOREST';
@@ -158,6 +160,9 @@ Object.assign(Game.prototype, {
                 if (!this._isVisible(x, y)) ctx.fillRect(x * ts, y * ts, ts, ts);
             }
         }
+
+        // 8.1. Точки захвата (видны всегда, поверх тумана)
+        if (this.capture) this._drawCapturePoints(ctx, ts);
 
         // 9. Сетка
         ctx.strokeStyle = CONFIG.GRID_COLOR;

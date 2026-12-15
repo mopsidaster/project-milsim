@@ -47,7 +47,11 @@ Object.assign(UI, {
     _bindEditorEvents() {
         // --- Редактор ---
         const btnEditorNew = document.getElementById('btn-editor-new');
-        if(btnEditorNew) btnEditorNew.addEventListener('click', () => { this.showScreen('mapSetup'); this.renderMapSetup(); });
+        if(btnEditorNew) btnEditorNew.addEventListener('click', () => {
+            this.selectedSetupMode = null;
+            this.showScreen('mapSetup');
+            this.renderMapSetup();
+        });
 
         const btnEditorEdit = document.getElementById('btn-editor-edit');
         if(btnEditorEdit) btnEditorEdit.addEventListener('click', () => {
@@ -65,20 +69,50 @@ Object.assign(UI, {
 
         const btnConfirmMapSetup = document.getElementById('btn-confirm-map-setup');
         if(btnConfirmMapSetup) btnConfirmMapSetup.addEventListener('click', () => {
-            if (!this._isMapSizeAvailable(this.selectedSetupSize, this.selectedSetupTeam)) {
-                this.showModal('Недоступный размер', 'Размер 64×64 доступен только для команд от 8 солдат и более.', [{ label: 'ОК' }]);
+            if (!this.selectedSetupMode) {
+                this.showAlert('Режим игры', 'Выберите режим игры перед созданием карты.');
                 return;
             }
-            const name = prompt('Название новой карты:', 'Карта ' + (Storage.listMapNames().length + 1));
-            if (!name || Storage.hasMap(name)) return;
-            const map = new GameMap(this.selectedSetupSize.w, this.selectedSetupSize.h);
-            map.mode = this.selectedSetupMode;
-            map.teamSize = this.selectedSetupTeam.id;
-            this.openEditor(map, name, this.selectedSetupMode, this.selectedSetupSize, this.selectedSetupTeam);
+            if (!this._isMapSizeAvailable(this.selectedSetupSize, this.selectedSetupTeam)) {
+                this.showAlert('Недоступный размер', 'Размер 64×64 доступен только для команд от 8 солдат и более.');
+                return;
+            }
+            const mode = this.selectedSetupMode;
+            const size = this.selectedSetupSize;
+            const teamSize = this.selectedSetupTeam;
+            this.showFormModal({
+                title: 'Новая карта',
+                text: 'Укажите название карты.',
+                fields: [{
+                    name: 'name',
+                    label: 'Название карты',
+                    type: 'text',
+                    value: 'Карта ' + (Storage.listMapNames().length + 1),
+                    maxLength: 80
+                }],
+                okLabel: 'Создать',
+                validate: values => {
+                    const name = String(values.name || '').trim();
+                    if (!name) return 'Введите название карты.';
+                    if (Storage.hasMap(name)) return 'Карта с таким названием уже существует.';
+                    return null;
+                }
+            }).then(result => {
+                if (!result) return;
+                const name = String(result.name).trim();
+                const map = new GameMap(size.w, size.h);
+                map.mode = mode;
+                map.teamSize = teamSize.id;
+                this.openEditor(map, name, mode, size, teamSize);
+            });
         });
 
         const btnCreateMap = document.getElementById('btn-create-map');
-        if(btnCreateMap) btnCreateMap.addEventListener('click', () => { this.showScreen('mapSetup'); this.renderMapSetup(); });
+        if(btnCreateMap) btnCreateMap.addEventListener('click', () => {
+            this.selectedSetupMode = null;
+            this.showScreen('mapSetup');
+            this.renderMapSetup();
+        });
 
         const btnBackToMenu = document.getElementById('btn-back-to-menu');
         if(btnBackToMenu) btnBackToMenu.addEventListener('click', () => this.showScreen('editorMenu'));

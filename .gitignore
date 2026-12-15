@@ -47,3 +47,31 @@ desktop.ini
 # =========================
 *.log
 .cache/
+
+# =========================
+# Защита от утечки контекста ИИ
+# =========================
+node_modules/
+venv/
+.venv/
+env/
+__pycache__/
+dist/
+build/
+.next/
+out/
+logs/
+*.log
+*.sql
+*.sqlite
+*.db
+*.dump
+*.bak
+*.lock
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+poetry.lock
+*.min.js
+*.min.css
+*.map

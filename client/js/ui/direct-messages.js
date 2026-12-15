@@ -93,7 +93,7 @@ Object.assign(UI, {
             await this.loadDirectMessages(user.id);
             await this.loadConversations();
         } catch (e) {
-            alert('Ошибка открытия диалога: ' + e.message);
+            this.showAlert('Ошибка открытия диалога', e.message);
         }
     },
 
@@ -152,7 +152,7 @@ Object.assign(UI, {
             if (res && res.dm) this.appendDirectMessage(res.dm);
             this.loadConversations();
         } catch (e) {
-            alert('Ошибка отправки сообщения: ' + e.message);
+            this.showAlert('Ошибка отправки сообщения', e.message);
         } finally {
             if (sendBtn) sendBtn.disabled = false;
             input.focus();

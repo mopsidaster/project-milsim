@@ -131,7 +131,7 @@ Object.assign(UI, {
                 this.renderPlayModeSelection();
                 this.showScreen('teamSelect');
             });
-        } catch (e) { alert('Ошибка загрузки карты: ' + e.message); }
+        } catch (e) { this.showAlert('Ошибка загрузки карты', e.message); }
     },
 
     async showMapReviews(mapId) {
@@ -177,20 +177,43 @@ Object.assign(UI, {
                         await API.reviewMap(mapId, rating, comment);
                         this.hideModal();
                         this.loadCommunityMaps();
-                    } catch (e) { alert(e.message); }
+                    } catch (e) { this.showAlert('Ошибка', e.message); }
                 };
             }
-        } catch (e) { alert(e.message); }
+        } catch (e) { this.showAlert('Ошибка', e.message); }
     },
 
     async uploadMapToCommunity(map) {
-        const name = prompt('Название карты для сообщества:', this.editor.mapName);
-        if (!name) return;
-        const desc = prompt('Описание карты (необязательно):', '');
+        const result = await this.showFormModal({
+            title: 'Публикация карты',
+            text: 'Укажите название и описание карты для сообщества.',
+            fields: [
+                {
+                    name: 'name',
+                    label: 'Название карты',
+                    type: 'text',
+                    value: this.editor.mapName,
+                    maxLength: 100
+                },
+                {
+                    name: 'description',
+                    label: 'Описание карты (необязательно)',
+                    type: 'textarea',
+                    rows: 4,
+                    maxLength: 1000,
+                    value: ''
+                }
+            ],
+            okLabel: 'Опубликовать',
+            validate: values => (String(values.name || '').trim() ? null : 'Укажите название карты.')
+        });
+        if (!result) return;
+        const name = String(result.name).trim();
+        const desc = String(result.description || '');
         try {
             await API.uploadMap(name, desc, map.toJSON());
             this.showModal('Успех', 'Карта успешно опубликована в Сообществе!', [{label: 'ОК'}]);
-        } catch (e) { alert(e.message); }
+        } catch (e) { this.showAlert('Ошибка', e.message); }
     },
 
     _bindCommunityEvents() {

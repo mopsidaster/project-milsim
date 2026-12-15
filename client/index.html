@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MILSIM v0.1.4</title>
+    <title>MILSIM v0.1.5</title>
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body class="bg-parallax">
@@ -221,6 +221,9 @@
 <!-- ================= ЭКРАН РАСПРЕДЕЛЕНИЯ ================= -->
 <div id="screen-distribute" class="screen" style="width: 100%; padding: 20px; overflow-y: auto;">
     <h2>Экипировка команды</h2>
+    <div style="font-size:13px;color:#9f9;text-align:center;margin-top:8px;">Состав команды</div>
+    <div id="distribute-team-size" class="select-row" style="margin-top:8px;"></div>
+    <div style="font-size:11px;color:#777;text-align:center;margin-top:6px;">Смена состава сбрасывает экипировку</div>
     <div id="distribute-body"></div>
     <div id="distribute-controls">
         <h3 id="distribute-controls-title">Настройка солдата</h3>
@@ -230,6 +233,7 @@
         <div class="select-row" id="weapon-select-row"></div>
     </div>
     <div class="menu-buttons" style="margin-top: 20px; align-items: center;">
+        <button id="btn-auto-distribute" class="menu-btn secondary" type="button">Автоэкипировка</button>
         <button id="btn-finish-distribute" class="menu-btn" style="display:none">В бой!</button>
         <button id="btn-cancel-distribute" class="menu-btn secondary">Отмена</button>
     </div>
@@ -246,15 +250,16 @@
                 <div id="action-buttons">
                     <button class="action-btn" data-action="MOVE">Движение</button>
                     <button class="action-btn" data-action="SHOOT">Атака</button>
-                    <button class="action-btn" data-action="HEAL" id="btn-action-heal" style="display:none">Лечить</button>
+                    <button class="action-btn" data-action="HEAL" id="btn-action-heal" style="display:none" title="Выберите раненого союзника в радиусе 3 клеток">Лечить</button>
                     <button class="action-btn" data-action="BINOCULAR" id="btn-action-binoc" style="display:none">Бинокль</button>
                     <button class="action-btn" data-action="DIG" id="btn-action-dig" style="display:none" title="Выкопать окоп (3 очка передвижения)">Копать окоп</button>
                     <button class="action-btn" data-action="BUILD_TOWER" id="btn-action-tower" style="display:none" title="Построить разведвышку: рядом нужны командир и ещё один солдат">Построить вышку</button>
-                    <button class="action-btn" data-action="ENTER" id="btn-action-enter" style="display:none">Посадка</button>
-                    <button class="action-btn" data-action="EXIT" id="btn-action-exit" style="display:none">Высадка</button>
+                    <button class="action-btn" data-action="ENTER" id="btn-action-enter" style="display:none" title="Нажмите «Посадка» и кликните по союзной технике">Посадка</button>
+                    <button class="action-btn" data-action="EXIT" id="btn-action-exit" style="display:none" title="Нажмите «Высадка» и кликните по свободной клетке рядом с техникой">Высадка</button>
                 </div>
                 <hr style="width:100%; border-color:#333; margin: 5px 0;">
                 <button id="btn-end-turn" class="menu-btn">Передать ход</button>
+                <div id="turn-hotkey-hint" style="font-size:11px; color:#666; text-align:center; margin-top:4px;">Enter / Пробел — передать ход · Esc — снять выделение</div>
                 <button id="btn-reset-camera" class="menu-btn secondary" style="font-size: 12px; padding: 6px;">Сбросить камеру</button>
                 <button id="btn-quit-game" class="menu-btn secondary">Сдаться</button>
                 <div id="rtt-hint" style="display:none; font-size:12px; color:#9f9; text-align:center; line-height:1.5; margin-top:4px;">
@@ -264,6 +269,7 @@
                     WASD / СКМ — камера
                 </div>
                 <div id="turn-info" style="font-size: 12px; color: #888; text-align: center; margin-top: 10px; min-height: 30px;">Ход 1 • Ваш ход</div>
+                <div id="capture-info" style="display:none"></div>
             </div>
             <div id="console-log"></div>
         </div>
@@ -280,13 +286,14 @@
 <div id="modal-overlay" class="modal-overlay">
     <div class="modal-window">
         <h2 id="modal-title">Заголовок</h2>
-        <p id="modal-text">Текст сообщения</p>
+        <div id="modal-text" class="modal-text">Текст сообщения</div>
         <div class="modal-buttons" id="modal-buttons"></div>
 
         <!-- Форма авторизации -->
         <div id="auth-form" style="display: none; flex-direction: column; gap: 10px; margin-top: 15px;">
             <input type="text" id="auth-nickname" placeholder="Никнейм" style="padding: 10px; background: #222; border: 1px solid #444; color: #fff; border-radius: 4px; font-family: inherit;">
             <input type="password" id="auth-password" placeholder="Пароль" style="padding: 10px; background: #222; border: 1px solid #444; color: #fff; border-radius: 4px; font-family: inherit;">
+            <div id="auth-error" class="modal-error" style="display: none;"></div>
             <div style="display: flex; gap: 10px; justify-content: center; margin-top: 10px;">
                 <button id="auth-submit" class="menu-btn">Войти</button>
                 <button id="auth-cancel" class="menu-btn secondary">Отмена</button>
@@ -304,6 +311,7 @@
 <script src="js/entities/vehicle.js"></script>
 <script src="js/entities/tower.js"></script>
 <script src="js/entities/particles.js"></script>
+<script src="js/utils/capture.js"></script>
 <script src="js/scenes/editor.js"></script>
 <script src="js/scenes/editor/input.js"></script>
 <script src="js/scenes/editor/view.js"></script>
@@ -311,6 +319,7 @@
 <script src="js/scenes/game/actions.js"></script>
 <script src="js/scenes/game/ai.js"></script>
 <script src="js/scenes/game/combat.js"></script>
+<script src="js/scenes/game/capture.js"></script>
 <script src="js/scenes/game/visibility.js"></script>
 <script src="js/scenes/game/input.js"></script>
 <script src="js/scenes/game/rtt-core.js"></script>

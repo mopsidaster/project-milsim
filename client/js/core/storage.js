@@ -51,7 +51,9 @@ const Storage = {
                 callback(map);
             } catch (err) {
                 console.error("Ошибка импорта:", err);
-                alert("Не удалось загрузить карту. Проверьте формат файла.");
+                if (window.currentUI && typeof window.currentUI.showAlert === 'function') {
+                    window.currentUI.showAlert('Ошибка импорта', 'Не удалось загрузить карту. Проверьте формат файла.');
+                }
             }
         };
         reader.readAsText(file);

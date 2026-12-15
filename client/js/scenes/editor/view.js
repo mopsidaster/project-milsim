@@ -74,15 +74,28 @@ Object.assign(Editor.prototype, {
             this.typeEl.textContent = '—';
         } else {
             this.coordsEl.textContent = `(${x}, ${y})`;
+            const capture = CaptureMode.ensure(this.map);
+            const point = capture.points.find(p => p.x === x && p.y === y);
+            const spawn = capture.spawns.find(s => s.x === x && s.y === y);
+            const vehicleSpawn = capture.vehicleSpawns.find(s => s.x === x && s.y === y);
             if (soldier) {
                 this.typeEl.textContent = soldier.isTower
                     ? `Вышка (${TEAMS[soldier.team].name})`
-                    : (soldier.isVehicle ? `БТР (${TEAMS[soldier.team].name})` : `${CLASSES[soldier.classType].label} (${TEAMS[soldier.team].name})`);
+                    : (soldier.isVehicle
+                        ? `${soldier.getLabel ? soldier.getLabel() : 'БТР'} (${TEAMS[soldier.team].name})`
+                        : `${CLASSES[soldier.classType].label} (${TEAMS[soldier.team].name})`);
+            } else if (point) {
+                this.typeEl.textContent = `Точка «${point.name}» (зона ${point.zone})`;
+            } else if (vehicleSpawn) {
+                this.typeEl.textContent = `Возрождение техники (${TEAMS[vehicleSpawn.team].name})`;
+            } else if (spawn) {
+                this.typeEl.textContent = `Возрождение команды (${TEAMS[spawn.team].name})`;
             } else {
                 this.typeEl.textContent = TILE_TYPES[tile.type].label;
             }
         }
-        this.nameEl.textContent = `${this.mapName} | ${this.selectedTeamSize.label}`;
+        const modeLabel = (CONFIG.GAME_MODES.find(m => m.id === this.selectedMode) || {}).label || this.selectedMode;
+        this.nameEl.textContent = `${this.mapName} | ${this.selectedTeamSize.label} | ${modeLabel}`;
     },
 
     render() {
@@ -125,7 +138,7 @@ Object.assign(Editor.prototype, {
         this.map.soldiers.forEach(s => {
             let spriteKey;
             if (s.isVehicle) {
-                spriteKey = s.team === 'LAZAR' ? 'BTR_LAZAR' : 'BTR_CERBER';
+                spriteKey = s.spriteKey ? s.spriteKey() : (s.team === 'LAZAR' ? 'BTR_LAZAR' : 'BTR_CERBER');
             } else {
                 const tile = this.map.getTile(s.x, s.y);
                 if (tile.type === 'FOREST') spriteKey = s.team === 'LAZAR' ? 'L_IN_FOREST' : 'C_IN_FOREST';
@@ -150,13 +163,83 @@ Object.assign(Editor.prototype, {
             }
         });
 
+        // Маркеры режима «Захват точки»
+        this._drawEditorCapture(ctx, ts);
+
         // Курсор
         const { x, y } = this.hover;
         if (this.map.getTile(x, y)) {
             ctx.strokeStyle = CONFIG.HOVER_COLOR;
             ctx.lineWidth = 2;
-            const isBtrTool = this.currentTool.includes('BTR');
-            ctx.strokeRect(x * ts + 1, y * ts + 1, (isBtrTool ? ts * 2 : ts) - 2, ts - 2);
+            const isVehicleTool = this.currentTool.includes('BTR') || this.currentTool.includes('BM') ||
+                this.currentTool === 'CAPTURE_VEHICLE_SPAWN';
+            ctx.strokeRect(x * ts + 1, y * ts + 1, (isVehicleTool ? ts * 2 : ts) - 2, ts - 2);
         }
+    },
+
+    _drawEditorCapture(ctx, ts) {
+        if (this.selectedMode !== 'CAPTURE') return;
+        const capture = CaptureMode.ensure(this.map);
+        const teamRgba = (team, alpha) => team === 'LAZAR'
+            ? `rgba(74, 175, 255, ${alpha})`
+            : team === 'CERBER' ? `rgba(255, 68, 68, ${alpha})` : `rgba(240, 240, 240, ${alpha})`;
+
+        capture.points.forEach(p => {
+            const zone = p.zone || 0;
+            ctx.fillStyle = teamRgba(null, 0.12);
+            for (let dx = -zone; dx <= zone; dx++) {
+                for (let dy = -zone; dy <= zone; dy++) {
+                    if (!this.map.getTile(p.x + dx, p.y + dy)) continue;
+                    ctx.fillRect((p.x + dx) * ts, (p.y + dy) * ts, ts, ts);
+                }
+            }
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+            ctx.lineWidth = 2;
+            ctx.strokeRect((p.x - zone) * ts + 1, (p.y - zone) * ts + 1, (zone * 2 + 1) * ts - 2, (zone * 2 + 1) * ts - 2);
+
+            const cx = p.x * ts + ts / 2;
+            const cy = p.y * ts + ts / 2;
+            ctx.beginPath();
+            ctx.arc(cx, cy, ts * 0.42, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(30, 30, 30, 0.9)';
+            ctx.fill();
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.fillStyle = '#ffd700';
+            ctx.font = `bold ${Math.max(8, Math.floor(ts * 0.5))}px Arial`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('★', cx, cy + 1);
+
+            ctx.font = 'bold 10px Arial';
+            ctx.textBaseline = 'bottom';
+            const labelY = (p.y - zone) * ts - 4;
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.8)';
+            ctx.strokeText(p.name, cx, labelY);
+            ctx.fillStyle = '#fff';
+            ctx.fillText(p.name, cx, labelY);
+            ctx.textAlign = 'start';
+            ctx.textBaseline = 'alphabetic';
+        });
+
+        const drawSpawn = (s, label, width) => {
+            const color = s.team === 'LAZAR' ? '#4af' : '#f44';
+            ctx.fillStyle = teamRgba(s.team, 0.28);
+            ctx.fillRect(s.x * ts, s.y * ts, width * ts, ts);
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2;
+            ctx.strokeRect(s.x * ts + 1, s.y * ts + 1, width * ts - 2, ts - 2);
+            ctx.fillStyle = '#fff';
+            ctx.font = 'bold 10px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(label, s.x * ts + (width * ts) / 2, s.y * ts + ts / 2);
+            ctx.textAlign = 'start';
+            ctx.textBaseline = 'alphabetic';
+        };
+        capture.spawns.forEach(s => drawSpawn(s, 'П', 1));
+        capture.vehicleSpawns.forEach(s => drawSpawn(s, 'Т', 2));
     }
 });

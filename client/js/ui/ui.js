@@ -8,7 +8,7 @@ const UI = {
     _friendSearchRequestId: 0, _friendSearchTimer: null,
     currentTeamSize: null, communityMaps: [], communityMapFilter: 'ALL',
     selectedDistributeSoldier: null, modalResolver: null,
-    selectedSetupMode: 'DM',
+    selectedSetupMode: null,
     selectedSetupSize: CONFIG.MAP_SIZES[0],
     selectedSetupTeam: CONFIG.TEAM_SIZES[0],
     selectedPlayMode: 'DM',
@@ -44,9 +44,16 @@ const UI = {
         if (dmBtn) dmBtn.classList.toggle('active', this.selectedPlayMode === 'DM');
         if (rttBtn) rttBtn.classList.toggle('active', this.selectedPlayMode === 'RTT');
         if (note) {
-            note.textContent = this.selectedPlayMode === 'RTT'
-                ? 'Экспериментальный дезматч в реальном времени. Использует обычные карты DM.'
-                : 'Обычный пошаговый дезматч.';
+            const isCapture = this.currentMapData && this.currentMapData.mode === 'CAPTURE';
+            if (isCapture) {
+                note.textContent = this.selectedPlayMode === 'RTT'
+                    ? 'Захват точек в реальном времени: ИИ идёт к точкам, возрождения по таймеру.'
+                    : 'Захват точек: ходы пошаговые, но захват и таймеры идут в реальном времени.';
+            } else {
+                note.textContent = this.selectedPlayMode === 'RTT'
+                    ? 'Экспериментальный дезматч в реальном времени. Использует обычные карты DM.'
+                    : 'Обычный пошаговый дезматч.';
+            }
         }
     }
 };

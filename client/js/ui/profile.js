@@ -47,6 +47,7 @@ Object.assign(UI, {
 
         if(modalTitle) modalTitle.textContent = 'Профиль';
         if(modalText) modalText.textContent = 'Войдите или создайте аккаунт.';
+        this._setAuthError('');
 
         if(btnContainer) {
             btnContainer.innerHTML = `
@@ -61,6 +62,7 @@ Object.assign(UI, {
         const btnLogin = document.getElementById('btn-auth-login');
         if(btnLogin) {
             btnLogin.onclick = () => {
+                this._setAuthError('');
                 if(btnContainer) btnContainer.style.display = 'none';
                 if(form) form.style.display = 'flex';
                 const authSubmit = document.getElementById('auth-submit');
@@ -71,14 +73,14 @@ Object.assign(UI, {
                         const pInput = document.getElementById('auth-password');
                         const n = nInput ? nInput.value.trim() : '';
                         const p = pInput ? pInput.value.trim() : '';
-                        if (!n || !p) return alert('Заполните все поля');
+                        if (!n || !p) { this._setAuthError('Заполните все поля'); return; }
                         try {
                             await API.login(n, p);
                             this.hideModal();
                             this.updateProfileWidget();
                             this.showScreen('community');
                             this.switchCommunityTab('chat');
-                        } catch (e) { alert(e.message); }
+                        } catch (e) { this._setAuthError(e.message); }
                     };
                 }
             };
@@ -87,6 +89,7 @@ Object.assign(UI, {
         const btnRegister = document.getElementById('btn-auth-register');
         if(btnRegister) {
             btnRegister.onclick = () => {
+                this._setAuthError('');
                 if(btnContainer) btnContainer.style.display = 'none';
                 if(form) form.style.display = 'flex';
                 const authSubmit = document.getElementById('auth-submit');
@@ -97,14 +100,14 @@ Object.assign(UI, {
                         const pInput = document.getElementById('auth-password');
                         const n = nInput ? nInput.value.trim() : '';
                         const p = pInput ? pInput.value.trim() : '';
-                        if (!n || !p) return alert('Заполните все поля');
+                        if (!n || !p) { this._setAuthError('Заполните все поля'); return; }
                         try {
                             await API.register(n, p);
                             this.hideModal();
                             this.updateProfileWidget();
                             this.showScreen('community');
                             this.switchCommunityTab('chat');
-                        } catch (e) { alert(e.message); }
+                        } catch (e) { this._setAuthError(e.message); }
                     };
                 }
             };
@@ -114,10 +117,18 @@ Object.assign(UI, {
         if(authCancel) {
             authCancel.onclick = () => {
                 this.hideModal();
+                this._setAuthError('');
                 if(form) form.style.display = 'none';
                 if(btnContainer) btnContainer.style.display = 'flex';
             };
         }
+    },
+
+    _setAuthError(message) {
+        const el = document.getElementById('auth-error');
+        if (!el) return;
+        el.textContent = message || '';
+        el.style.display = message ? 'block' : 'none';
     },
 
     // ИСПРАВЛЕНО: Логика Био (не сохраняем заглушку) и надежное отображение
@@ -189,7 +200,7 @@ Object.assign(UI, {
             const user = await API.getUser(userId);
             this.showProfileScreen(user);
         } catch (e) {
-            alert('Не удалось открыть профиль: ' + e.message);
+            this.showAlert('Не удалось открыть профиль', e.message);
         }
     },
 
